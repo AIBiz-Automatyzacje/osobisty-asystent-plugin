@@ -102,7 +102,7 @@ Aby zdobyć klucz Kie.ai:
 
 1. Wejdź na https://kie.ai → Sign up (email + hasło)
 2. Dashboard → API Keys → Create API Key
-3. Doładuj konto (np. ~$5 na start; GPT Image 2.5 kosztuje kilka centów za obrazek,
+3. Doładuj konto (np. ~$5 na start; Nano Banana 3 kosztuje kilka centów za obrazek,
    aktualny cennik jest na https://kie.ai)
 4. Otwórz .env w swoim edytorze i dodaj linię (wklej klucz po znaku =):
 

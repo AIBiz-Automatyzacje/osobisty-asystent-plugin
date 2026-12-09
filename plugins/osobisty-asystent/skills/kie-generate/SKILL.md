@@ -1,6 +1,6 @@
 ---
 name: kie-generate
-description: Generuje grafiki I WIDEO AI przez Kie.ai — grafiki (Nano Banana 2 / Nano Banana Pro / GPT Image 2.5) oraz wideo/animacje czterema silnikami do wyboru i porównania (Kling 3.0, Seedance 2.0, Seedance 2.5 do 30 s, MiniMax H3; text-to-video i image-to-video z first/end frame). Używaj gdy user chce wygenerować grafikę, obrazek, wideo, animację, klip, rolkę AI, ożywić grafikę, zrobić seamless loop, animować postać/pixel-art albo porównać kilka modeli wideo na tym samym promptcie. Interaktywnie pyta o prompt i parametry, zapisuje do folderu na grafiki w workspace lub wskazanej lokalizacji.
+description: Generuje grafiki I WIDEO AI przez Kie.ai — grafiki (Nano Banana 3 / GPT Image 2.5 / Nano Banana 2 / Nano Banana Pro) oraz wideo/animacje czterema silnikami do wyboru i porównania (Kling 3.0, Seedance 2.0, Seedance 2.5 do 30 s, MiniMax H3; text-to-video i image-to-video z first/end frame). Używaj gdy user chce wygenerować grafikę, obrazek, wideo, animację, klip, rolkę AI, ożywić grafikę, zrobić seamless loop, animować postać/pixel-art albo porównać kilka modeli wideo na tym samym promptcie. Interaktywnie pyta o prompt i parametry, zapisuje do folderu na grafiki w workspace lub wskazanej lokalizacji.
 allowed-tools: ["Bash", "Read", "Write", "Glob"]
 ---
 
@@ -10,16 +10,21 @@ Skill do generowania grafik AI przez API Kie.ai.
 
 ## Wybór modelu
 
-Domyślnie używaj **GPT Image 2.5 Sunburst** (`gpt-image-2.5` → `gpt-image-2-5-sunburst-*` w API Kie) — wariant „optimized for quality”, wyższa jakość niż GPT Image 2, ta sama cena co Flare, wolniejszy. Skrypt automatycznie wybiera text-to-image lub image-to-image w zależności od tego czy podano `--image`. **Flare** (`gpt-image-2.5-flare`) to mniejszy, szybszy wariant o jakości GPT Image 2 — używaj tylko gdy user prosi o szybkość albo robi wiele iteracji roboczych. GPT Image-2 (2.0) wycofany 15.09.2026.
+Domyślnie używaj **Nano Banana 3** (`nano-banana-3`, Google; domyślny od 9.12.2026). Jeden model do text-to-image i do edycji (do 14 obrazów referencyjnych), pełna lista proporcji łącznie z 4:5. Cennik (kie.ai/nano-banana-3, 9.12.2026): 1K $0.02, 2K $0.03, 4K $0.045.
+
+**GPT Image 2.5 Sunburst** (`gpt-image-2.5` → `gpt-image-2-5-sunburst-*` w API Kie) to poprzedni domyślny: wariant „optimized for quality”, wolniejszy. Skrypt automatycznie wybiera text-to-image lub image-to-image w zależności od tego czy podano `--image`. **Flare** (`gpt-image-2.5-flare`) to mniejszy, szybszy wariant. GPT Image-2 (2.0) wycofany 15.09.2026.
 
 Przełączaj się tylko gdy user wprost o to poprosi:
 
 | User mówi | Przekaż `--model` |
 |-----------|-------------------|
-| (nic, default) | `gpt-image-2.5` (Sunburst) |
-| "flare", "szybko", "szybszy model", "robocza wersja" | `gpt-image-2.5-flare` |
-| "Nano", "Nano Banana", "banana" | `nano-banana-2` |
-| "pro", "wyższa jakość", "lepiej" | `nano-banana-pro` |
+| (nic, default), "Nano", "Nano Banana", "banana" | `nano-banana-3` |
+| "GPT", "GPT Image", "Sunburst" | `gpt-image-2.5` (Sunburst) |
+| "flare" | `gpt-image-2.5-flare` |
+| "Nano Banana 2" | `nano-banana-2` |
+| "Nano Banana Pro" | `nano-banana-pro` |
+
+**Nano Banana 3 ograniczenia:** brak `--format` (API nie ma tego pola): wynik to zwykle JPEG, więc skrypt zapisze `.jpg`, nawet gdy podasz `output.png` (z `--strict-format` przerywa bez zapisu). `edit` rysuje cały obraz od nowa: w teście z 9.12.2026 (1 próba) napisy zostały poprawne, ale przy `--ratio auto` kadr zmienił proporcje (4:5 → 3:4) i układ się przesunął. Przy `edit` podawaj `--ratio` wprost. Gdy zdjęcie albo zrzut ekranu ma zostać nietknięty (ramka brandowa wokół fotki), użyj `--model gpt-image-2.5`. Rozdzielczości 8K i przezroczystego tła (`background`) skrypt nie obsługuje.
 
 **GPT Image 2.5 ograniczenia:** brak `--format` (API go ignoruje), krótsza lista ratio (bez 1:4, 1:8, 4:1, 8:1). `--resolution` 1K/2K/4K działa (cennik: 1K $0.03, 2K $0.05, 4K $0.08). Skrypt sprawdza magic bytes odpowiedzi: przy rozjeździe bezpiecznie zmienia rozszerzenie, a z `--strict-format` przerywa bez zapisu. Jeśli format ma być gwarantowany (np. PNG do dalszego kroku), przełącz na `nano-banana-2` i użyj `--strict-format`.
 
@@ -81,11 +86,11 @@ Biblioteki Python: `requests`.
 > ```
 
 ```bash
-# Generate (text → image) — domyślnie GPT Image 2.5
+# Generate (text → image) — domyślnie Nano Banana 3
 $PYTHON {baseDir}/scripts/kie_image.py generate "prompt" output.png
 $PYTHON {baseDir}/scripts/kie_image.py generate "prompt" output.png --ratio 16:9 --resolution 2K --task-file task.json
 
-# Generate z Nano Banana Pro (starszy model)
+# Generate ze starszym modelem Nano Banana
 $PYTHON {baseDir}/scripts/kie_image.py generate "prompt" output.png --model nano-banana-pro
 
 # Generate / edit z GPT Image 2.5 (skrypt sam wybiera text-to-image vs image-to-image)
@@ -110,15 +115,15 @@ $PYTHON {baseDir}/scripts/kie_image.py recover --task-file task.json
 
 | Parametr | Opcje | Domyślnie |
 |----------|-------|-----------|
-| `--model` | nano-banana-2, nano-banana-pro, gpt-image-2.5 (Sunburst), gpt-image-2.5-flare | gpt-image-2.5 |
+| `--model` | nano-banana-3, nano-banana-2, nano-banana-pro, gpt-image-2.5 (Sunburst), gpt-image-2.5-flare | nano-banana-3 |
 | `--ratio` | 1:1, 1:4*, 1:8*, 2:3, 3:2, 3:4, 4:1*, 4:3, 4:5, 5:4, 8:1*, 9:16, 16:9, 21:9, auto | 1:1 |
 | `--resolution` | 1K, 2K, 4K | 1K |
 | `--format` | png, jpg | png |
 | `--task-file` | ścieżka JSON; atomowy zapis task_id przed pollingiem | brak |
 | `--strict-format` | przerwij bez zapisu, gdy magic bytes ≠ rozszerzenie | off |
 
-*\* Proporcje 1:4, 1:8, 4:1, 8:1 — dostępne tylko w Nano Banana 2*
-*\* GPT Image 2.5 ignoruje `--format`; ratio musi być z listy: auto, 1:1, 5:4, 9:16, 21:9, 16:9, 4:3, 3:2, 4:5, 3:4, 2:3*
+*\* Proporcje 1:4, 1:8, 4:1, 8:1 — dostępne tylko w Nano Banana 3 i Nano Banana 2*
+*\* Nano Banana 3 i GPT Image 2.5 ignorują `--format`; w GPT Image 2.5 ratio musi być z listy: auto, 1:1, 5:4, 9:16, 21:9, 16:9, 4:3, 3:2, 4:5, 3:4, 2:3*
 
 ## Proporcje - kiedy które
 

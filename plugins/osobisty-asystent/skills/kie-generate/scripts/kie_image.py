@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kie.ai Image Generator - Nano Banana 2 / Nano Banana Pro
+Kie.ai Image Generator - Nano Banana 3 (default) / Nano Banana 2 / Nano Banana Pro / GPT Image 2.5
 
 Usage:
     # Generate (text → image)
@@ -53,7 +53,8 @@ IMGBB_EXPIRATION = 3600  # 1h TTL, Kie.ai pobiera w sekundę
 IMGBB_MAX_SIZE_MB = 32
 
 ASPECT_RATIOS = ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9", "auto"]
-MODELS = ["nano-banana-2", "nano-banana-pro", "gpt-image-2.5", "gpt-image-2.5-flare"]
+MODELS = ["nano-banana-3", "nano-banana-2", "nano-banana-pro", "gpt-image-2.5", "gpt-image-2.5-flare"]
+DEFAULT_MODEL = "nano-banana-3"
 GPT_MODELS = {"gpt-image-2.5": "sunburst", "gpt-image-2.5-flare": "flare"}
 RESOLUTIONS = ["1K", "2K", "4K"]
 FORMATS = ["png", "jpg"]
@@ -118,7 +119,7 @@ def resolve_model_id(model: str, has_images: bool) -> str:
 
 
 def build_task_payload(prompt: str, image_urls: list, ratio: str, resolution: str, output_format: str, model: str) -> dict:
-    """Zbuduj payload — GPT Image 2.5 ma inny schema niż Nano Banana."""
+    """Zbuduj payload — GPT Image 2.5 i Nano Banana 3 mają inny schema niż starsze Nano Banana."""
     if model in GPT_MODELS:
         if ratio not in GPT_RATIOS:
             raise Exception(f"GPT Image 2.5 nie wspiera proporcji '{ratio}'. Dozwolone: {sorted(GPT_RATIOS)}")
@@ -127,6 +128,18 @@ def build_task_payload(prompt: str, image_urls: list, ratio: str, resolution: st
         if image_urls:
             input_payload["input_urls"] = image_urls
         return {"model": actual_model, "input": input_payload}
+
+    if model == "nano-banana-3":
+        # Nano Banana 3 nie ma pola output_format: zwraca zwykle JPEG (typ pliku czytamy z magic bytes).
+        return {
+            "model": model,
+            "input": {
+                "prompt": prompt,
+                "image_input": image_urls,
+                "aspect_ratio": ratio,
+                "resolution": resolution,
+            }
+        }
 
     return {
         "model": model,
@@ -178,7 +191,7 @@ def read_task_file(path: str) -> dict:
     return data
 
 
-def create_task(prompt: str, image_urls: list, ratio: str, resolution: str, output_format: str, model: str = "nano-banana-2") -> str:
+def create_task(prompt: str, image_urls: list, ratio: str, resolution: str, output_format: str, model: str = DEFAULT_MODEL) -> str:
     """Utwórz task generacji, zwróć taskId."""
     payload = build_task_payload(prompt, image_urls, ratio, resolution, output_format, model)
 
@@ -307,7 +320,7 @@ def create_remove_bg_task(image_url: str) -> str:
 
 
 def run_generation(prompt: str, output: str, image_urls: list, ratio: str, resolution: str,
-                   fmt: str, model: str = "nano-banana-2", task_file: str = None,
+                   fmt: str, model: str = DEFAULT_MODEL, task_file: str = None,
                    strict_format: bool = False):
     """Wspólna logika dla wszystkich trybów."""
     print(f"Creating task...")
@@ -383,7 +396,7 @@ def main():
     gen = subparsers.add_parser("generate", help="Generate image from text prompt")
     gen.add_argument("prompt", help="Text prompt for image generation")
     gen.add_argument("output", help="Output file path (e.g., output.png)")
-    gen.add_argument("--model", default="gpt-image-2.5", choices=MODELS, help="Model (default: gpt-image-2.5 = Sunburst; gpt-image-2.5-flare = szybszy wariant)")
+    gen.add_argument("--model", default=DEFAULT_MODEL, choices=MODELS, help="Model (default: nano-banana-3; gpt-image-2.5 = Sunburst, gpt-image-2.5-flare = szybszy wariant)")
     gen.add_argument("--ratio", default="1:1", choices=ASPECT_RATIOS, help="Aspect ratio (default: 1:1)")
     gen.add_argument("--resolution", default="1K", choices=RESOLUTIONS, help="Resolution (default: 1K)")
     gen.add_argument("--format", default="png", choices=FORMATS, help="Output format (default: png)")
@@ -395,7 +408,7 @@ def main():
     edit.add_argument("instruction", help="Edit instruction (e.g., 'change background to sunset')")
     edit.add_argument("output", help="Output file path")
     edit.add_argument("--image", required=True, help="Input image to edit")
-    edit.add_argument("--model", default="gpt-image-2.5", choices=MODELS, help="Model (default: gpt-image-2.5 = Sunburst; gpt-image-2.5-flare = szybszy wariant)")
+    edit.add_argument("--model", default=DEFAULT_MODEL, choices=MODELS, help="Model (default: nano-banana-3; gpt-image-2.5 = Sunburst, gpt-image-2.5-flare = szybszy wariant)")
     edit.add_argument("--ratio", default="auto", choices=ASPECT_RATIOS, help="Aspect ratio (default: auto)")
     edit.add_argument("--resolution", default="1K", choices=RESOLUTIONS, help="Resolution (default: 1K)")
     edit.add_argument("--format", default="png", choices=FORMATS, help="Output format (default: png)")
@@ -407,7 +420,7 @@ def main():
     comp.add_argument("instruction", help="Composition instruction")
     comp.add_argument("output", help="Output file path")
     comp.add_argument("--image", action="append", required=True, dest="images", help="Input images (use multiple times)")
-    comp.add_argument("--model", default="gpt-image-2.5", choices=MODELS, help="Model (default: gpt-image-2.5 = Sunburst; gpt-image-2.5-flare = szybszy wariant)")
+    comp.add_argument("--model", default=DEFAULT_MODEL, choices=MODELS, help="Model (default: nano-banana-3; gpt-image-2.5 = Sunburst, gpt-image-2.5-flare = szybszy wariant)")
     comp.add_argument("--ratio", default="1:1", choices=ASPECT_RATIOS, help="Aspect ratio (default: 1:1)")
     comp.add_argument("--resolution", default="1K", choices=RESOLUTIONS, help="Resolution (default: 1K)")
     comp.add_argument("--format", default="png", choices=FORMATS, help="Output format (default: png)")

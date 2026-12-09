@@ -97,6 +97,22 @@ class ImageTests(unittest.TestCase):
                 self.image.create_task("prompt", [], "1:1", "1K", "png")
         post.assert_called_once()
 
+    def test_default_model_is_nano_banana_3(self):
+        with mock.patch.object(sys, "argv", ["kie_image.py", "generate", "prompt", "out.png"]), \
+             mock.patch.object(self.image, "run_generation") as run:
+            self.image.main()
+        self.assertEqual(run.call_args.args[6], "nano-banana-3")
+
+    def test_nano_banana_3_payload_has_no_output_format(self):
+        payload = self.image.build_task_payload("prompt", ["https://example.test/a.png"], "4:5", "2K", "png", "nano-banana-3")
+        self.assertEqual(payload["model"], "nano-banana-3")
+        self.assertEqual(payload["input"], {
+            "prompt": "prompt",
+            "image_input": ["https://example.test/a.png"],
+            "aspect_ratio": "4:5",
+            "resolution": "2K",
+        })
+
 
 class VideoTests(unittest.TestCase):
     def setUp(self):
