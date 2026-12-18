@@ -103,15 +103,117 @@ class ImageTests(unittest.TestCase):
             self.image.main()
         self.assertEqual(run.call_args.args[6], "nano-banana-3")
 
-    def test_nano_banana_3_payload_has_no_output_format(self):
-        payload = self.image.build_task_payload("prompt", ["https://example.test/a.png"], "4:5", "2K", "png", "nano-banana-3")
+    def test_nano_banana_3_payload(self):
+        payload = self.image.build_task_payload(
+            "prompt", ["https://example.test/a.png"], "4:5", "2K", "png", "nano-banana-3",
+            {"background": "transparent"},
+        )
         self.assertEqual(payload["model"], "nano-banana-3")
         self.assertEqual(payload["input"], {
             "prompt": "prompt",
             "image_input": ["https://example.test/a.png"],
             "aspect_ratio": "4:5",
             "resolution": "2K",
+            "output_format": "png",
+            "background": "transparent",
         })
+
+    def run_cli(self, *argv):
+        """Odpal main() bez sieci, zwróć (payload, wywołania uploadu)."""
+        self.image.IMGBB_API_KEY = "test"
+        uploads = []
+
+        def upload(path):
+            uploads.append(Path(path).read_bytes())
+            return f"https://example.test/{len(uploads)}"
+
+        def download(url, output, strict=False):
+            return output
+
+        with mock.patch.object(sys, "argv", ["kie_image.py", *argv]), \
+             mock.patch.object(self.image, "upload_to_imgbb", side_effect=upload), \
+             mock.patch.object(self.image, "submit_task", return_value="task") as submit, \
+             mock.patch.object(self.image, "poll_task", return_value={"resultUrls": ["u0", "u1"]}), \
+             mock.patch.object(self.image, "download_image", side_effect=download):
+            self.image.main()
+        return submit.call_args.args[0], uploads
+
+    def make_png(self, folder, name="in.png", size=(2720, 1530)):
+        path = Path(folder) / name
+        self.image.write_mask_png(str(path), size, [])
+        return str(path)
+
+    def test_format_follows_output_extension(self):
+        for name, expected in (("a.png", "png"), ("a.jpg", "jpg"), ("a.webp", "webp")):
+            payload, _ = self.run_cli("generate", "p", name)
+            self.assertEqual(payload["input"]["output_format"], expected)
+        payload, _ = self.run_cli("generate", "p", "a.webp", "--model", "nano-banana-2")
+        self.assertEqual(payload["input"]["output_format"], "png")
+
+    def test_mask_box_builds_mask_and_matches_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = self.make_png(tmp)
+            payload, uploads = self.run_cli("edit", "p", "o.png", "--image", src, "--mask-box", "0.05,0.1,0.25,0.2")
+            mask = Path(tmp) / "mask.png"
+            mask.write_bytes(uploads[1])
+            self.assertEqual(self.image.read_image_size(str(mask)), (2720, 1530))
+        self.assertEqual(payload["input"]["aspect_ratio"], "auto")
+        self.assertEqual(payload["input"]["resolution"], "2K")
+        self.assertEqual(payload["input"]["mask_url"], "https://example.test/2")
+
+    def test_mask_pixels(self):
+        import zlib
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m.png"
+            self.image.write_mask_png(str(path), (4, 3), [(1, 1, 3, 2)])
+            data = path.read_bytes()
+            start = data.index(b"IDAT")
+            length = int.from_bytes(data[start - 4:start], "big")
+            raw = zlib.decompress(data[start + 4:start + 4 + length])
+        self.assertEqual(raw, b"\0\0\0\0\0" + b"\0\0\xff\xff\0" + b"\0\0\0\0\0")
+
+    def test_bad_combinations_stop_before_upload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = self.make_png(tmp)
+            for argv, message in (
+                (["edit", "p", "o.png", "--image", src, "--mask-box", "0,0,1,1", "--ratio", "4:5"], "auto"),
+                (["edit", "p", "o.png", "--image", src, "--mask-box", "0,0,9000,10"], "nie mieści"),
+                (["edit", "p", "o.png", "--image", src, "--mask-box", "0,0,1,1", "--model", "gpt-image-2.5"], "tylko z nano-banana-3"),
+                (["generate", "p", "o.png", "--resolution", "8K", "--model", "nano-banana-pro"], "tylko z nano-banana-3"),
+                (["generate", "p", "o.jpg", "--background", "transparent"], "PNG albo WebP"),
+                (["generate", "p", "o.png", "--video", "brak.mp4"], "Video not found"),
+                (["segment", src, tmp], "--object albo --marked"),
+                (["layers", src, tmp, "--layer", "a", "--layer", "b"], "od 3 do 6"),
+            ):
+                with self.subTest(argv=argv), self.assertRaisesRegex(Exception, message):
+                    self.run_cli(*argv)
+
+    def test_layers_and_segment_payloads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = self.make_png(tmp)
+            out = str(Path(tmp) / "out")
+            payload, _ = self.run_cli("layers", src, out, "--num-layers", "4")
+            self.assertEqual(payload["model"], "nano-banana-3-layer-decomposition")
+            self.assertEqual(payload["input"]["num_layers"], 4)
+            self.assertEqual(payload["input"]["aspect_ratio"], "16:9")
+            self.assertEqual(payload["input"]["resolution"], "2K")
+            payload, _ = self.run_cli("segment", src, out, "--object", "Żółty kot", "--object", "pies")
+            self.assertEqual(payload["input"]["objects"], ["Żółty kot", "pies"])
+            self.assertEqual(payload["input"]["placement"], "original")
+            payload, _ = self.run_cli("upscale", src, "big.jpg", "--resolution", "4K")
+            self.assertEqual(payload["input"]["output_format"], "jpeg")
+        self.assertEqual(self.image.slug("Żółty kot!"), "zolty-kot")
+
+    def test_recover_many_results_saves_all(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "t.json"
+            out = str(Path(tmp) / "out")
+            state.write_text(json.dumps({"task_id": "t", "output": out, "mode": "segment", "names": ["kot"]}))
+            with mock.patch.object(self.image, "poll_task", return_value={"resultUrls": ["u0"]}), \
+                 mock.patch.object(self.image, "submit_task", side_effect=AssertionError("must not create")), \
+                 mock.patch.object(self.image, "download_image", side_effect=lambda url, path, strict=False: path):
+                self.image.recover_image(None, None, str(state))
+            self.assertTrue(json.loads(state.read_text())["actual_outputs"][0].endswith("00-kot.png"))
 
 
 class VideoTests(unittest.TestCase):

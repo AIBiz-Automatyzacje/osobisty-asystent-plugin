@@ -51,6 +51,13 @@ Ensure the change [integrates with original lighting/style/composition].
 Keep [specific elements] unchanged.
 ```
 
+Edycja z maską (`--mask-box`) — opisz tylko to, co ma być w zaznaczonym miejscu:
+
+```
+Replace the text inside the [element] with exactly: [TEKST].
+Keep the same font, colors and shape.
+```
+
 ---
 
 ## Zachowanie treści tekstowych

@@ -1,6 +1,6 @@
 ---
 name: kie-generate
-description: Generuje grafiki I WIDEO AI przez Kie.ai — grafiki (Nano Banana 3 / GPT Image 2.5 / Nano Banana 2 / Nano Banana Pro) oraz wideo/animacje czterema silnikami do wyboru i porównania (Kling 3.0, Seedance 2.0, Seedance 2.5 do 30 s, MiniMax H3; text-to-video i image-to-video z first/end frame). Używaj gdy user chce wygenerować grafikę, obrazek, wideo, animację, klip, rolkę AI, ożywić grafikę, zrobić seamless loop, animować postać/pixel-art albo porównać kilka modeli wideo na tym samym promptcie. Interaktywnie pyta o prompt i parametry, zapisuje do folderu na grafiki w workspace lub wskazanej lokalizacji.
+description: Generuje grafiki I WIDEO AI przez Kie.ai — grafiki (Nano Banana 3 / GPT Image 2.5 / Nano Banana 2 / Nano Banana Pro) oraz wideo/animacje czterema silnikami do wyboru i porównania (Kling 3.0, Seedance 2.0, Seedance 2.5 do 30 s, MiniMax H3; text-to-video i image-to-video z first/end frame). Umie też zmienić tylko fragment grafiki (maska), rozbić ją na warstwy, wyciąć obiekty do przezroczystych PNG, powiększyć do 8K i zrobić grafikę na podstawie filmu z YouTube. Używaj gdy user chce wygenerować grafikę, obrazek, zmienić datę lub napis na gotowej grafice, wyciąć osobę lub obiekt ze zdjęcia, rozłożyć grafikę na warstwy, powiększyć obraz, wideo, animację, klip, rolkę AI, ożywić grafikę, zrobić seamless loop, animować postać/pixel-art albo porównać kilka modeli wideo na tym samym promptcie. Interaktywnie pyta o prompt i parametry, zapisuje do folderu na grafiki w workspace lub wskazanej lokalizacji.
 allowed-tools: ["Bash", "Read", "Write", "Glob"]
 ---
 
@@ -10,7 +10,7 @@ Skill do generowania grafik AI przez API Kie.ai.
 
 ## Wybór modelu
 
-Domyślnie używaj **Nano Banana 3** (`nano-banana-3`, Google; domyślny od 9.12.2026). Jeden model do text-to-image i do edycji (do 14 obrazów referencyjnych), pełna lista proporcji łącznie z 4:5. Cennik (kie.ai/nano-banana-3, 9.12.2026): 1K $0.02, 2K $0.03, 4K $0.045.
+Domyślnie używaj **Nano Banana 3** (`nano-banana-3`, Google; domyślny od 9.12.2026). Jeden model do text-to-image i do edycji (do 14 obrazów referencyjnych), pełna lista proporcji łącznie z 4:5. Cennik (kie.ai/nano-banana-3, 9.12.2026): 1K $0.02, 2K $0.03, 4K $0.045, 8K $0.09.
 
 **GPT Image 2.5 Sunburst** (`gpt-image-2.5` → `gpt-image-2-5-sunburst-*` w API Kie) to poprzedni domyślny: wariant „optimized for quality”, wolniejszy. Skrypt automatycznie wybiera text-to-image lub image-to-image w zależności od tego czy podano `--image`. **Flare** (`gpt-image-2.5-flare`) to mniejszy, szybszy wariant. GPT Image-2 (2.0) wycofany 15.09.2026.
 
@@ -24,7 +24,7 @@ Przełączaj się tylko gdy user wprost o to poprosi:
 | "Nano Banana 2" | `nano-banana-2` |
 | "Nano Banana Pro" | `nano-banana-pro` |
 
-**Nano Banana 3 ograniczenia:** brak `--format` (API nie ma tego pola): wynik to zwykle JPEG, więc skrypt zapisze `.jpg`, nawet gdy podasz `output.png` (z `--strict-format` przerywa bez zapisu). `edit` rysuje cały obraz od nowa: w teście z 9.12.2026 (1 próba) napisy zostały poprawne, ale przy `--ratio auto` kadr zmienił proporcje (4:5 → 3:4) i układ się przesunął. Przy `edit` podawaj `--ratio` wprost. Gdy zdjęcie albo zrzut ekranu ma zostać nietknięty (ramka brandowa wokół fotki), użyj `--model gpt-image-2.5`. Rozdzielczości 8K i przezroczystego tła (`background`) skrypt nie obsługuje.
+**Nano Banana 3 przy edycji:** `edit` bez maski rysuje cały obraz od nowa: w teście z 9.12.2026 (1 próba) napisy zostały poprawne, ale przy `--ratio auto` kadr zmienił proporcje (4:5 → 3:4) i układ się przesunął. Gdy zmiana dotyczy jednego miejsca, użyj maski (sekcja „Dodatkowe możliwości Nano Banana 3”); bez maski podawaj `--ratio` wprost. Gdy zdjęcie albo zrzut ekranu ma zostać nietknięty (ramka brandowa wokół fotki), użyj `--model gpt-image-2.5`.
 
 **GPT Image 2.5 ograniczenia:** brak `--format` (API go ignoruje), krótsza lista ratio (bez 1:4, 1:8, 4:1, 8:1). `--resolution` 1K/2K/4K działa (cennik: 1K $0.03, 2K $0.05, 4K $0.08). Skrypt sprawdza magic bytes odpowiedzi: przy rozjeździe bezpiecznie zmienia rozszerzenie, a z `--strict-format` przerywa bez zapisu. Jeśli format ma być gwarantowany (np. PNG do dalszego kroku), przełącz na `nano-banana-2` i użyj `--strict-format`.
 
@@ -35,7 +35,7 @@ W `.env` workspace'u:
 | Zmienna | Opis | Tryby |
 |---------|------|-------|
 | `KIE_API_KEY` | Klucz API Kie.ai (kie.ai) | wszystkie |
-| `IMGBB_API_KEY` | Klucz API ImgBB (imgbb.com/api) — temporary hosting reference images | `edit`, `compose`, `remove-bg` |
+| `IMGBB_API_KEY` | Klucz API ImgBB (imgbb.com/api) — temporary hosting reference images | wszystkie z obrazem wejściowym (`edit`, `compose`, `remove-bg`, `layers`, `segment`, `upscale`) |
 
 Biblioteki Python: `requests`.
 
@@ -48,20 +48,27 @@ Biblioteki Python: `requests`.
 | `generate` | text → image | Nowa grafika od zera |
 | `edit` | image + instruction → image | Modyfikacja istniejącej grafiki |
 | `compose` | multiple images + instruction → image | Łączenie elementów z kilku obrazków |
+| `edit` + maska | image + obszar + instruction → image | Zmiana jednego miejsca (data, godzina, literówka, jeden element) |
 | `remove-bg` | image → image (transparent) | Usunięcie tła z grafiki |
+| `segment` | image → folder PNG (transparent) | Wycięcie wskazanych osób lub obiektów, każdy osobno |
+| `layers` | image → folder PNG | Tło bez elementów + każdy element na osobnej warstwie |
+| `upscale` | image → image | Powiększenie do 2K, 4K albo 8K |
 
 ## Workflow
 
 1. **Rozpoznaj tryb** na podstawie inputu użytkownika:
    - Brak obrazków → `generate`
-   - 1 obrazek + instrukcja edycji → `edit`
+   - 1 obrazek + instrukcja edycji → `edit`; zmiana dotyczy jednego miejsca → `edit` z `--mask-box`
    - 2+ obrazków + instrukcja → `compose`
-   - Użytkownik prosi o usunięcie tła → `remove-bg`
+   - Użytkownik prosi o usunięcie tła → `remove-bg`; o wycięcie konkretnej osoby lub rzeczy → `segment`
+   - „rozbij na warstwy”, „samo tło bez napisów”, elementy do animacji → `layers`
+   - „powiększ”, „do druku”, „w lepszej rozdzielczości” → `upscale`
+   - „zrób grafikę z tego filmu / rolki” → `generate` z `--video`
 
 2. **Zapytaj o szczegóły** (jeśli nie podane):
    - Co ma być na grafice? (prompt)
    - Proporcje? (domyślnie 1:1, dla social media często 16:9)
-   - Rozdzielczość? (1K/2K/4K, domyślnie 1K)
+   - Rozdzielczość? (1K/2K/4K/8K, domyślnie 1K)
    - Gdzie zapisać? (domyślnie wg sekcji „Domyślna lokalizacja”)
 
 3. **Zbuduj prompt** według zasad z [prompting-guide.md](prompting-guide.md):
@@ -106,6 +113,22 @@ $PYTHON {baseDir}/scripts/kie_image.py compose "instruction" output.png --image 
 # Remove background
 $PYTHON {baseDir}/scripts/kie_image.py remove-bg input.png output.png
 
+# Zmiana tylko we wskazanym miejscu (x1,y1,x2,y2 jako ułamki 0-1 albo piksele)
+$PYTHON {baseDir}/scripts/kie_image.py edit "Replace the text inside the orange badge with exactly: 17 GRUDNIA 19:00. Keep font and color." output.png --image input.png --mask-box 0.04,0.06,0.28,0.155
+
+# Grafika na podstawie filmu (link YouTube albo plik lokalny)
+$PYTHON {baseDir}/scripts/kie_image.py generate "prompt + TEXT CONTENT TO DISPLAY" output.jpg --video "https://youtu.be/ID" --ratio 4:5
+
+# Przezroczyste tło od razu przy generowaniu
+$PYTHON {baseDir}/scripts/kie_image.py generate "sticker of orange scissors" output.png --background transparent
+
+# Wycięcie obiektów i warstwy — wynik to folder
+$PYTHON {baseDir}/scripts/kie_image.py segment input.png wyciete/ --object "the man in the white t-shirt" --object "the mascot"
+$PYTHON {baseDir}/scripts/kie_image.py layers input.png warstwy/
+
+# Powiększenie
+$PYTHON {baseDir}/scripts/kie_image.py upscale input.png output.jpg --resolution 4K
+
 # Odzysk obrazu po przerwanym pollingu — nie tworzy drugiego taska
 $PYTHON {baseDir}/scripts/kie_image.py recover <task_id> output.png
 $PYTHON {baseDir}/scripts/kie_image.py recover --task-file task.json
@@ -117,13 +140,35 @@ $PYTHON {baseDir}/scripts/kie_image.py recover --task-file task.json
 |----------|-------|-----------|
 | `--model` | nano-banana-3, nano-banana-2, nano-banana-pro, gpt-image-2.5 (Sunburst), gpt-image-2.5-flare | nano-banana-3 |
 | `--ratio` | 1:1, 1:4*, 1:8*, 2:3, 3:2, 3:4, 4:1*, 4:3, 4:5, 5:4, 8:1*, 9:16, 16:9, 21:9, auto | 1:1 |
-| `--resolution` | 1K, 2K, 4K | 1K |
-| `--format` | png, jpg | png |
+| `--resolution` | 1K, 2K, 4K, 8K* | 1K (z maską, w `layers` i `segment`: dopasowana do źródła; `upscale`: 2K) |
+| `--format` | png, jpg, webp* | wg rozszerzenia pliku wyjściowego |
+| `--background` | auto, transparent, opaque* | auto |
+| `--video` | link YouTube, URL albo plik MP4/MOV/WebM* | brak |
+| `--mask-box` / `--mask` | obszar `x1,y1,x2,y2` (można powtórzyć) / własny PNG: białe = zmień, czarne = zostaw* | brak |
 | `--task-file` | ścieżka JSON; atomowy zapis task_id przed pollingiem | brak |
 | `--strict-format` | przerwij bez zapisu, gdy magic bytes ≠ rozszerzenie | off |
 
 *\* Proporcje 1:4, 1:8, 4:1, 8:1 — dostępne tylko w Nano Banana 3 i Nano Banana 2*
-*\* Nano Banana 3 i GPT Image 2.5 ignorują `--format`; w GPT Image 2.5 ratio musi być z listy: auto, 1:1, 5:4, 9:16, 21:9, 16:9, 4:3, 3:2, 4:5, 3:4, 2:3*
+*\* 8K, webp, `--background`, `--video` i maska — tylko Nano Banana 3*
+*\* GPT Image 2.5 ignoruje `--format`; w GPT Image 2.5 ratio musi być z listy: auto, 1:1, 5:4, 9:16, 21:9, 16:9, 4:3, 3:2, 4:5, 3:4, 2:3*
+
+Do publikacji w sieci podawaj wynik jako `.jpg`: ten sam obraz w PNG waży kilka razy więcej. PNG zostaw dla przezroczystości i dalszej obróbki.
+
+## Dodatkowe możliwości Nano Banana 3
+
+Wnioski z testów z 11.12.2026 (1–3 próby na tryb). Płatność za każdy obraz w wyniku wg rozdzielczości: 1K $0.02, 2K $0.03, 4K $0.045, 8K $0.09.
+
+**Maska (`edit`, `compose`).** Obejrzyj obraz, podaj obszar w `--mask-box` z małym zapasem wokół elementu, skrypt sam zrobi maskę. Poza obszarem różnic nie widać (średnio ok. 1/255 na kanał), ale piksele nie są identyczne. Proporcje muszą zostać `auto`; maski nie łączy się z `--background` ani `--video`.
+
+**Wideo jako źródło (`--video`).** Publiczny link YouTube albo plik do 100 MB i 10 minut. Teksty i punkty podaj w bloku `TEXT CONTENT TO DISPLAY`: model sam wybierający punkty pominął jeden z pięciu. Z podaną listą główne teksty były poprawne, ale w drobnych dopiskach pojawiła się literówka, więc przeczytaj całą grafikę przed oddaniem.
+
+**`segment`.** Do 6 obiektów (`--object`, opis po angielsku działa dobrze) albo `--marked` z kopią obrazu, na której obiekt jest zaznaczony na czerwono. Zasłonięte fragmenty model dorysowuje. `--placement centered` rysuje obiekt od nowa, więc przy twarzach i logo zostaw `original`.
+
+**`layers`.** Najpierw bez opisów: wtedy warstwy złożyły się w obraz zgodny z oryginałem. Gdy nagłówek był nazwany jako osobna warstwa (`--prompt` albo `--layer`), w obu próbach wrócił powiększony i przesunięty. Złóż warstwy i porównaj z oryginałem, zanim użyjesz ich dalej. Płacisz za każdą warstwę razem z tłem.
+
+**`upscale`.** Wyostrza napisy i krawędzie, ale lekko zmienia twarze i drobne detale. Używaj do grafik z tekstem i druku, nie do zdjęć osób.
+
+„Internal Error” w tych trybach bywa chwilowy i nie zjada kredytów: powtórz raz to samo polecenie.
 
 ## Proporcje - kiedy które
 
@@ -145,7 +190,7 @@ Nazwy opisowe, np. `post-automatyzacja-2026-01-23.png`, `infografika-korzysci-ai
 
 ## Jak działa upload reference images
 
-Dla trybów `edit`, `compose`, `remove-bg` Kie.ai wymaga publicznego URL-a dla inputowych obrazków. Skrypt uploaduje plik do **ImgBB** (TTL 1h, auto-delete), dostaje publiczny URL i przekazuje go do API. Limit: **32 MB** na plik. Retry 3× z exponential backoff przy błędach 5xx/sieci. Tryb `generate` nie używa ImgBB i nie wymaga `IMGBB_API_KEY`.
+Dla trybów z obrazem wejściowym (`edit`, `compose`, `remove-bg`, `layers`, `segment`, `upscale`) Kie.ai wymaga publicznego URL-a dla inputowych obrazków. Skrypt uploaduje plik do **ImgBB** (TTL 1h, auto-delete), dostaje publiczny URL i przekazuje go do API. Limit: **32 MB** na plik. Retry 3× z exponential backoff przy błędach 5xx/sieci. Tryb `generate` nie używa ImgBB i nie wymaga `IMGBB_API_KEY`; lokalny plik z `--video` idzie do magazynu Kie.ai.
 
 ## Obsługa błędów
 
