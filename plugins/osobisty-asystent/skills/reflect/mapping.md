@@ -1,7 +1,8 @@
 # Mapping: Sygnały → Pliki
 
 Reflect aktualizuje pliki osobiste/behawioralne: **persona.md**, **soul.md**,
-**content/voice-of-tone.md** oraz opis projektu w **CLAUDE.md**.
+**content/voice-of-tone.md** oraz opis projektu w **CLAUDE.md**. Poprawkę błędu konkretnego narzędzia
+kieruje tam, gdzie błąd powstał: do **skilla** albo do **ustawień joba Pulsa** (sekcje na końcu).
 
 **Czego reflect NIE rusza:**
 - **NOW.md** — bieżący stan/projekty → domena `memory-update`.
@@ -9,8 +10,14 @@ Reflect aktualizuje pliki osobiste/behawioralne: **persona.md**, **soul.md**,
   user aktualizuje go ręcznie. Jeśli user mówi "mamy już 200 klientów" — to fakt biznesowy,
   NIE sygnał dla reflecta.
 
-Sekcje persona.md odpowiadają strukturze generowanej przez `onboarding/prompt-persona.md`
-(numeracja 1-8). Sekcje voice-of-tone.md — strukturze `onboarding/prompt-voice-of-tone.md`.
+Sekcje persona.md odpowiadają strukturze generowanej przez `onboard/prompt-persona.md`
+(numeracja 1-8). Sekcje soul.md — strukturze `onboard/prompt-soul.md`. Sekcje voice-of-tone.md —
+strukturze `onboard/prompt-voice-of-tone.md`.
+
+**Nagłówki szukaj po znaczeniu, nie po literze.** Pliki sprzed obecnej wersji onboardingu (albo
+poprawiane ręcznie) mają inne nazwy sekcji, np. „Czego nie robię” zamiast „Jak NIE brzmię”. Wpisz
+zmianę do sekcji, która znaczy to samo, i NIE zakładaj nowej sekcji, gdy pasująca istnieje pod inną
+nazwą. Nową sekcję dodajesz tylko wtedy, gdy w pliku naprawdę nie ma miejsca na dany sygnał.
 
 ---
 
@@ -96,8 +103,7 @@ Sekcje persona.md odpowiadają strukturze generowanej przez `onboarding/prompt-p
 | Coś, co nie działa | "to brzmi sztucznie", "za generyczne" | ADD |
 | Odrzucony styl | "nie pisz tak więcej" | ADD |
 
-> SKUTECZNOŚĆ WG DANYCH (ranking hooków/struktur wg metryk) — NIE reflect.
-> To domena `/x-weekly-analysis`. Reflect zostawia tę sekcję w spokoju.
+> SKUTECZNOŚĆ WG DANYCH (ranking hooków/struktur wg metryk) — NIE reflect. Reflect zostawia tę sekcję w spokoju.
 
 ---
 
@@ -110,7 +116,7 @@ Sekcje persona.md odpowiadają strukturze generowanej przez `onboarding/prompt-p
 | Korekta pragmatyzmu | "za szybko lecisz", "więcej kontekstu daj" | UPDATE |
 | Korekta humoru | "nie hamuj się", "za sucho", "więcej sarkazmu" | UPDATE |
 
-### JAK KOMUNIKUJĘ → czego NIGDY nie robię
+### JAK KOMUNIKUJĘ → Jak NIE brzmię (w starszych plikach: „Czego nie robię”)
 | Sygnał | Przykład | Typ |
 |--------|----------|-----|
 | Nowy anty-wzorzec | "nie zaczynaj od X", "przestań robić Y" | ADD |
@@ -136,11 +142,11 @@ Sekcje persona.md odpowiadają strukturze generowanej przez `onboarding/prompt-p
 | Zmiana adaptacji | "nie zgaduj co chcę", "czytaj między wierszami" | UPDATE |
 | Nowy wzorzec współpracy | "od teraz rób X zanim Y" | ADD |
 
-### CZEGO NIE LUBIĘ / CO MNIE NAPĘDZA
+### CO MNIE NAPĘDZA + frustracje (→ JAK KOMUNIKUJĘ → Jak NIE brzmię)
 | Sygnał | Przykład | Typ |
 |--------|----------|-----|
-| Nowy trigger negatywny | "to mnie wkurwia w AI", "nienawidzę kiedy X" | ADD do NIE LUBIĘ |
-| Nowy energetyzator | "uwielbiam jak X", "to mnie kręci" | ADD do NAPĘDZA |
+| Nowy trigger negatywny | "to mnie irytuje w AI", "nienawidzę kiedy X" | ADD do JAK KOMUNIKUJĘ → Jak NIE brzmię |
+| Nowy energetyzator | "uwielbiam jak X", "to mnie kręci" | ADD do CO MNIE NAPĘDZA |
 | Usunięcie triggera | "to już nie irytuje", "przyzwyczaiłem się" | REMOVE |
 
 ---
@@ -158,6 +164,7 @@ Sekcje persona.md odpowiadają strukturze generowanej przez `onboarding/prompt-p
 | Nowa konwencja nazw plików | „notatki ze spotkań jako DD.MM.YYYY” | ADD/UPDATE |
 | Nowy skill / hook / job, którego nie ma w listingu | „dodałem hook X” | ADD |
 | Narzędzie zawodzi tak samo w ≥2 sesjach i znalazło się obejście | „MCP nie widzi części faktur → sprawdź panel”, „API nie ma wysyłki testowej → idzie przez X” | ADD (jedna linia: objaw → obejście) |
+| ⚠️ Zawodzi własny skill (folder w `.claude/skills/`) | „/publikacja znowu pominęła krok X” | → sekcja „Skille”, NIE CLAUDE.md |
 | ⚠️ Jednorazowa awaria albo błąd bez znalezionego obejścia | „dziś API zwracało 500” | SKIP (bloker → NOW.md) |
 | ⚠️ Preferencja osobista | „nie pisz tak długo” | → persona/soul, NIE CLAUDE.md |
 | ⚠️ Stan projektu | „live przesunięty na 22.10” | → NOW.md, NIE CLAUDE.md |
@@ -166,6 +173,48 @@ Sekcję w CLAUDE.md dobieraj po znaczeniu (struktura katalogów, konwencje, skil
 sekcji nie zakładaj, jeśli pasująca istnieje.
 
 ---
+
+## Skille
+
+Poprawka trafia do pliku skilla, w którym był błąd (`.claude/skills/<nazwa>/SKILL.md` albo wskazany
+plik w jego folderze). Reguła czytana w każdej sesji (persona, CLAUDE.md) nie jest miejscem na
+instrukcję jednego narzędzia. `plik` propozycji: `skill:<nazwa>`, do tego `sciezka`.
+
+| Sygnał | Przykład | Typ |
+|--------|----------|-----|
+| User poprawia wynik skilla wprost | „skill miał zweryfikować czasy, a je pominął” | UPDATE kroku / ADD kroku |
+| Ten sam błąd skilla w ≥2 sesjach | dwa razy zły folder zapisu po tym samym skillu | UPDATE |
+| Skill zawodzi tak samo w ≥2 sesjach i znalazło się obejście | „API odrzuca format X → generuj Y i przytnij” | ADD (objaw → obejście) w kroku, którego dotyczy |
+| Krok, który user każe pomijać albo robi za skill | „tego kroku nie rób, robię to sam” (≥2 sesje) | REMOVE / UPDATE |
+| ⚠️ Skill z cudzego pluginu albo wbudowany | folder poza `.claude/skills/` | SKIP → „pominięte” z nazwą skilla |
+| ⚠️ Preferencja ogólna, nie tego skilla | „zawsze pokazuj plan przed zapisem” | → persona, NIE skill |
+| ⚠️ Jednorazowy błąd bez poprawki usera | skill raz źle nazwał plik | SKIP |
+
+Poprawka ma zmieścić się w istniejącym kroku skilla. Nowy krok tylko wtedy, gdy żaden nie pasuje.
+Reflect zmienia tekst instrukcji, nie kod: gdy błąd siedzi w skrypcie skilla, propozycji nie ma, a do
+„pominiętych” idzie jedno zdanie „błąd w kodzie skilla X: co się dzieje” (naprawa w osobnej sesji).
+
+---
+
+## Joby Pulsa
+
+Źródło: `scripts/puls_awarie.py` (nieudane uruchomienia z tygodnia, pogrupowane po jobie i przyczynie).
+`plik` propozycji: `puls:<id joba>`, do tego pole `puls` z instancją i zmienianymi polami.
+
+| Rodzaj przyczyny | Co robisz |
+|------------------|-----------|
+| `limit_czasu`, ubity w trakcie pracy | propozycja: wyższy `timeout_ms` (zwykle ×2–3 względem czasu, po którym go ubito) |
+| `limit_czasu`, ubity po ciszy | job się zawiesił: czytasz log, szukasz kroku, na którym stanął → poprawka w skillu joba |
+| „blisko limitu” (ostatni udany przebieg ≥80% limitu) | propozycja: wyższy `timeout_ms`, zanim job zacznie padać |
+| `inne`, ten sam błąd w ≥2 incydentach | czytasz log (`GET /api/runs/<id>`): błąd w instrukcji skilla → sekcja „Skille”; zła godzina, argument, ponowienia → pola joba |
+| `limit_uzycia`, `siec`, `logowanie`, 1 incydent | SKIP → „pominięte” jednym zdaniem (zdarzenie zewnętrzne) |
+| `limit_uzycia` w ≥2 incydentach o tej samej porze | propozycja: inna godzina w `cron_expr` |
+| Wyłączony job | SKIP (skrypt tylko go liczy) |
+
+Limit podany w komunikacie o ubiciu porównaj z obecnym limitem joba: gdy obecny jest już wyższy,
+poprawka została zrobiona i propozycji nie ma. Zmieniasz wyłącznie pola `timeout_ms`,
+`idle_timeout_ms`, `cron_expr`, `max_retries`, `arguments`. Włączanie, wyłączanie i kasowanie jobów
+to nie reflect.
 
 ---
 
@@ -207,3 +256,15 @@ User: "mamy już 200 klientów"
 User: "tym razem bez emoji"
 ```
 → Jednorazowe, nie powtórzone → SKIP
+
+### Przykład 7: Błąd skilla → poprawka w skillu, nie w CLAUDE.md
+```
+User: "znowu wygenerowało 4:5 i API odrzuciło"  →  [inna sesja] to samo, obejście: 3:4 i przycięcie
+```
+→ **skill:<nazwa skilla od grafik>** ADD w kroku z formatem: „4:5 jest odrzucane → generuj 3:4 i przytnij”
+
+### Przykład 8: Job ubity w trakcie pracy
+```
+puls_awarie.py: job 11 · limit_czasu · ubity w trakcie pracy · limit 10 min
+```
+→ **puls:11** zmiana `timeout_ms` 600000 → 1800000

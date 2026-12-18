@@ -53,7 +53,7 @@ Slug = kebab-case (np. `oferta-grupy-fb`, `nowy-kurs`). Domyślna lokalizacja: `
 
 ### 3. Zaktualizuj `_KONTEKST.md`
 
-- **Na górze: „Priorytety następnej sesji”**, a w nich pierwszy krok, dokładnie co zrobić jako pierwsze, plus 2-4 kolejne.
+- **Na górze: „Priorytety następnej sesji”**, a w nich pierwszy krok, dokładnie co zrobić jako pierwsze, plus 2-4 kolejne. Jeśli sesja kończy się w trakcie zadania, pierwszym krokiem jest jego dokończenie: zapisz, co już zrobione i od czego zacząć.
 - **Stan obecny**: gdzie jesteśmy po tej sesji.
 - **Decyzje i ustalenia**: co i dlaczego. Edytuj istniejące sekcje, nie dopisuj duplikatów.
 - **Otwarte**: taski, decyzje (i od kogo zależą), czego nie zdążyliśmy dokończyć.
@@ -67,19 +67,25 @@ W czacie krótko: co zmieniłeś w `_KONTEKST.md` i co z niego wyciąłeś, plus
 
 ### 5. Prompt wznowieniowy do schowka
 
-Napisz krótki prompt do wklejenia na start następnej sesji: projekt, ścieżka do `_KONTEKST.md`, pierwszy krok. Wrzuć go do schowka komendą zależną od systemu (tekst z pliku tymczasowego w `.claude/tmp/`):
+Napisz krótki prompt do wklejenia na start następnej sesji: projekt, ścieżka do `_KONTEKST.md`, pierwszy krok.
+
+1. Zapisz go narzędziem Write w `.claude/tmp/prompt-wznowieniowy.md` (UTF-8), nadpisując poprzedni.
+2. Pokaż go w czacie w bloku kodu. Plik jest wspólny dla równoległych sesji i inna sesja może go nadpisać.
+3. Wrzuć go do schowka komendą zależną od systemu. Komendy podaj dokładnie tak, z ustawieniem kodowania: bez niego polskie znaki zamieniają się w krzaki (na macOS `pbcopy` uruchomione przez Claude czyta tekst w starym kodowaniu Maca i „ó” staje się „√≥”).
 
 | System | Kopiowanie | Sprawdzenie |
 |--------|-----------|-------------|
-| macOS | `pbcopy < plik` | `pbpaste` |
-| Windows (Git Bash) | `clip < plik` | `powershell -NoProfile -Command Get-Clipboard` |
+| macOS | `LC_ALL=en_US.UTF-8 pbcopy < plik` | `LC_ALL=en_US.UTF-8 pbpaste` |
+| Windows (Git Bash) | `powershell -NoProfile -Command "Get-Content -Raw -Encoding UTF8 'plik' \| Set-Clipboard"` | `powershell -NoProfile -Command Get-Clipboard` |
 | Linux | `xclip -selection clipboard < plik` | `xclip -selection clipboard -o` |
 
-Sprawdź zawartość schowka, zanim napiszesz, że prompt jest w schowku. Kopiowanie się nie udało (np. brak `xclip`, piaskownica) → powiedz to wprost i pokaż prompt w czacie do ręcznego skopiowania.
+Sprawdź zawartość schowka, zanim napiszesz, że prompt jest w schowku: polskie znaki (ą, ę, ó, ż…) muszą wyglądać tak samo jak w pliku. Kopiowanie się nie udało (np. brak `xclip`, piaskownica) → powiedz to wprost; prompt i tak jest w czacie do ręcznego skopiowania.
 
 ### 6. Domknięcie globalne
 
 Zaproponuj jednym zdaniem (nie odpalaj sam): „Odpalić `/memory-update`, żeby NOW.md złapał te zmiany?”. Jeśli w sesji padły obserwacje o sposobie pracy albo stylu, wspomnij o `/reflect`.
+
+Na koniec powiedz userowi, co dalej: wpisać `/clear` (albo otworzyć nową sesję) i wkleić prompt.
 
 ## Szablon `_KONTEKST.md`
 

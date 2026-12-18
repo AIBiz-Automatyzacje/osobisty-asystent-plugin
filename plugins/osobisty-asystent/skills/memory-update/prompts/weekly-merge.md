@@ -41,6 +41,8 @@ Lista `WERYFIKACJA` z ekstrakcji mówi, co z obecnego NOW.md przetrwało tydzie�
 
 Znacznik `⚠️ rozjazd` z poprzednich tygodni znika, gdy user rozstrzygnął wprost albo oba źródła mówią już to samo. Rozjazdy wypisz w podsumowaniu.
 
+Stały fakt o firmie z nową wartością (liczba klientów, cena, nazwa produktu, adres kanału, czyli to, co opisuje `biznes.md`) nie jest ani ustaleniem, ani rozjazdem. Dostaje jedną linię w „Otwarte decyzje”: `**biznes.md do aktualizacji:** <fakt> = <nowa wartość> (DD.MM)`; linia znika, gdy `biznes.md` podaje już tę wartość.
+
 ### Tabela projektów — przepisanie
 
 Dla każdego projektu w tabeli:

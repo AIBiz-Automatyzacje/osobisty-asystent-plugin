@@ -36,6 +36,7 @@ Zaktualizuj NOW.md na podstawie nowych sygnałów z sesji. NOW.md to dynamiczny 
 - **Fakt, który po prostu się zmienił** (status, etap, liczba) → nowszy nadpisuje starszy
 - **Wzmianka przeczy decyzji usera** (sygnał `MEDIUM` albo bez cytatu kontra wpis oparty na jego słowach) → NIE nadpisuj. Zostaw wpis i dopisz przy nim `⚠️ rozjazd: X (DD.MM) vs Y (DD.MM)`. Nie zgaduj, która wersja jest prawdziwa
 - Znacznik `⚠️ rozjazd` znika, gdy user rozstrzygnie wprost albo oba źródła zaczną mówić to samo; rozjazdy wypisz w podsumowaniu
+- **Stały fakt o firmie z nową wartością** (liczba klientów, cena, nazwa produktu, adres kanału, czyli to, co opisuje `biznes.md`) → nie wpisuj go jako ustalenia ani rozjazdu. Jedna linia w „Otwarte decyzje”: `**biznes.md do aktualizacji:** <fakt> = <nowa wartość> (DD.MM)`; linia znika, gdy `biznes.md` podaje już tę wartość
 - Priorytety: zamień, nie kumuluj (max 5)
 
 ## Format NOW.md
@@ -66,7 +67,7 @@ Zaktualizuj NOW.md na podstawie nowych sygnałów z sesji. NOW.md to dynamiczny 
 ## Ograniczenia
 
 - **Max 8 000 znaków** (sprawdź `wc -m`), liczba linii nie ma znaczenia — wiersz tabeli to nie miejsce na akapit. Jeśli przekraczasz, tnij najstarsze wpisy i szczegóły projektów
-- **Szczegóły projektu → plik projektu, nie NOW.md.** Numery slajdów, linie scenariusza, nazwy plików roboczych, listy podzadań idą do `_KONTEKST.md` projektu (`Zadania/projekty/<projekt>/`); gdy projekt nie ma takiego pliku, szczegóły pomiń. W NOW.md zostaje jedno zdanie stanu + deadline + bloker
+- **Szczegóły projektu → plik projektu, nie NOW.md.** Numery slajdów, linie scenariusza, nazwy plików roboczych, listy podzadań idą do `_KONTEKST.md` projektu (`Zadania/projekty/<projekt>/`, prowadzi go `/koniec-sesji`); gdy projekt nie ma takiego pliku, szczegóły pomiń. W NOW.md zostaje jedno zdanie stanu + deadline + bloker
 - **Zero event logu**: „wpis opublikowany", „oferta wysłana", „raport ✅" nie wchodzą. Wklejki i listy „do skopiowania" nie wchodzą
 - **Reguły pracy nie wchodzą** — trwałe zasady (jak pracować, czego unikać) idą do persona.md przez `/reflect`, nie do „Ostatnie ustalenia"
 - **NIE duplikuj** info z persona.md (styl komunikacji), biznes.md (model biznesowy, produkty, platformy), soul.md (charakter AI)

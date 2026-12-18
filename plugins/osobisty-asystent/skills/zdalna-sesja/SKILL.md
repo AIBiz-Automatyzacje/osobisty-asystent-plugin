@@ -62,7 +62,7 @@ Nazwa sesji: litery, cyfry, `-` i `_` (max 40 znaków) — walidowane, żeby nie
 3. **`list`** — pokaż surowy output tmux (nazwy + czy przypięte).
 4. **`kill`** — potwierdź którą sesję ubijasz zanim odpalisz, jeśli nazwa niejednoznaczna.
 5. **`attach`** — skill tylko **wypisuje** komendę; user wkleja ją sam w swoim terminalu (attach jest interaktywny, wymaga TTY). Wyjście z podglądu bez ubijania sesji: `Ctrl+B`, potem `D`.
-6. Gdy `VPS_HOST` nie jest ustawiony — poproś usera o dopisanie do `.env` (patrz Konfiguracja), nie zgaduj adresu.
+6. Gdy w `.env` nie ma ani `VPS_HOST`, ani `VPS_SSH` — poproś usera o dopisanie jednego z nich (patrz Konfiguracja), nie zgaduj adresu.
 7. Przy diagnozie budowanej komendy używaj `--dry-run` — pokazuje pełny `ssh` i skrypt wykonywany na VPS bez łączenia z serwerem.
 
 ## Uwagi
@@ -70,3 +70,30 @@ Nazwa sesji: litery, cyfry, `-` i `_` (max 40 znaków) — walidowane, żeby nie
 - Sesja to `exec claude ...` w tmux — gdy Claude się zamknie (`/exit`), sesja tmux znika sama.
 - `list` przy zerowej liczbie sesji zwraca `(brak aktywnych sesji)` zamiast błędu.
 - Skill NIE trzyma żadnych sekretów — tylko adres serwera w `.env` (poza gitem).
+
+## Strażnik (stała sesja `glowna-sesja`)
+
+Opcjonalny dodatek dla osób z Pulsem na VPS. `scripts/straznik.js` chodzi tam jako job Pulsa „Zdalna sesja — strażnik” (co 5 minut, skrypt bez Claude'a) i pilnuje, żeby jedna stała sesja (domyślnie `glowna-sesja`, inna nazwa przez zmienną `STRAZNIK_SESJA`) była widoczna w telefonie:
+
+- brak sesji → stawia nową,
+- brak połączenia w dwóch sprawdzeniach z rzędu (np. sesja zarchiwizowana z telefonu) → zamyka starą i stawia nową; pracującej sesji nie rusza,
+- wylogowanie albo koniec logowania za mniej niż 3 dni → job kończy się błędem i Puls wysyła powiadomienie (jeśli job ma je włączone), najwyżej raz na dobę na powód.
+
+Połączenie czyta z `bridgeSessionId` w `~/.claude/sessions/<pid>.json`. To pole nieudokumentowane: gdy zniknie po aktualizacji, strażnik alarmuje i niczego nie ubija. Stan trzyma w `~/.claude/straznik-sesji.json`. Podgląd bez zmian: `node straznik.js --dry-run` (na VPS). Testy: `node --test` w `scripts/`.
+
+**Chcesz na chwilę wyłączyć sesję?** Najpierw wyłącz job w Pulsie, inaczej strażnik postawi ją z powrotem.
+
+### Włączenie strażnika (jednorazowo, na VPS)
+
+1. Skopiuj cały folder `scripts/` tego skilla do stałego miejsca w vaultcie na VPS, np. `<vault>/.claude/scripts/zdalna-sesja/`. Folder pluginu zmienia ścieżkę przy każdej aktualizacji, a job potrzebuje stałej. Po aktualizacji pluginu skopiuj folder ponownie.
+2. W Pulsie na VPS dodaj job typu skrypt: `job_type: "script"`, `command` = pełna ścieżka do skopiowanego `straznik.js`, `cron_expr: "*/5 * * * *"`, `timeout_ms: 120000`. Włącz w nim powiadomienia, żeby alarm do Ciebie dotarł.
+3. Sprawdź na VPS: `node straznik.js --dry-run` wypisuje stan sesji i planowaną akcję, niczego nie zmienia.
+
+### Ponowne logowanie na VPS (ok. raz w miesiącu)
+
+Remote Control wymaga pełnego logowania claude.ai; token Pulsa z `claude setup-token` nie wystarcza.
+
+1. `tmux new -d -x 400 -s login "env -u CLAUDE_CODE_OAUTH_TOKEN ~/.local/bin/claude auth login; sleep 600"`, potem `tmux capture-pane -p -J -t login` daje link.
+2. User loguje się na to samo konto co w telefonie i odsyła kod (całość, razem z częścią po `#`).
+3. `tmux send-keys -t login -l '<kod>'`, potem osobno `Enter`. Sprawdzenie: `claude auth status`.
+4. `tmux kill-session -t login`. Rozłączoną sesję strażnik wymieni sam.
