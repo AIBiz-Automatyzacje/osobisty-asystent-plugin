@@ -2,7 +2,7 @@
 name: koniec-sesji
 description: Domyka sesję pracy nad projektem — utrwala wiedzę z rozmowy w `_KONTEKST.md` projektu (priorytety następnej sesji na górze, aktualny stan, decyzje) i wrzuca do schowka prompt wznowieniowy. Nowy projekt bez folderu → tworzy go wg konwencji. Używaj, gdy user kończy pracę nad projektem („koniec sesji”, „domknij projekt”, „zapisz kontekst”, „podsumuj sesję”) i chce, żeby następna sesja weszła w temat od razu.
 argument-hint: "[projekt] | [na czym skupi się następna sesja]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
+allowed-tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash(date *)", "Bash(pbcopy *)", "Bash(pbpaste *)", "Bash(xclip *)", "Bash(powershell -NoProfile -Command Get-Clipboard)"]
 ---
 
 # Koniec sesji

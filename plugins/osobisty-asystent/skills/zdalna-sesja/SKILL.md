@@ -1,7 +1,7 @@
 ---
 name: zdalna-sesja
 description: Zarządzanie zdalnymi sesjami Claude Code (tmux + Remote Control) na VPS z poziomu lokalnego komputera — bez ręcznego wchodzenia na serwer. Odpala nazwane sesje (możesz mieć kilka równolegle), listuje żywe, ubija i pokazuje jak się podłączyć. Używaj gdy user mówi — "odpal zdalną sesję", "nowa sesja na VPS/serwerze", "uruchom claude na serwerze", "postaw sesję marketing/research na VPS", "pokaż/wylistuj sesje na serwerze", "jakie sesje chodzą na VPS", "ubij sesję na VPS", "zamknij zdalną sesję", "sesja remote control", "podłącz się do sesji na serwerze". Sesje działają w tle na VPS i sterujesz nimi z telefonu/weba przez Remote Control.
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash(node scripts/vps-session.js *)", "Bash(node */vps-session.js *)", "Read"]
 argument-hint: "[new <nazwa> | list | kill <nazwa> | attach <nazwa>]"
 ---
 
@@ -13,7 +13,7 @@ Odpala i pilnuje sesji Claude Code na serwerze **z lokalnego komputera**. Nie wc
 
 `ssh root@<VPS> → su - claude → tmux → claude --remote-control`
 
-- Wchodzimy na VPS jako **root** (klucz SSH), ale Claude leci pod userem **`claude`** — root ma zablokowane `--dangerously-skip-permissions`.
+- Wchodzimy na VPS jako **root** (klucz SSH), ale Claude leci pod userem **`claude`** — sesja nie powinna mieć pełnej władzy nad serwerem (root ma zresztą zablokowany tryb bez zgód).
 - Sesja żyje w `tmux`, więc działa dalej po zamknięciu Twojego terminala.
 - `--remote-control <nazwa>` włącza sterowanie z telefonu/weba i od razu nazywa sesję.
 - Sesja tmux i sesja Remote Control mają **tę samą nazwę** — łatwo je skojarzyć.
@@ -35,11 +35,18 @@ Opcjonalne (mają rozsądne domyślne):
 VPS_USER=root                        # user SSH przy VPS_HOST (domyślnie root)
 VPS_RUN_AS=claude                    # user, pod którym chodzi Claude (przy logowaniu jako root domyślnie claude)
 VPS_VAULT_PATH=/home/claude/vault    # katalog roboczy sesji (domyślnie /home/claude/vault)
+VPS_BEZ_ZGOD=1                       # sesje nie pytają o zgodę (domyślnie pytają; patrz „Zgody”)
 ```
 
 Starsza nazwa `VPS_REMOTE_USER` działa tak samo jak `VPS_RUN_AS`.
 
 Wymóg wstępny: klucz SSH działa do VPS po Tailscale IP (jak przy instalacji z lekcji B1).
+
+## Zgody
+
+Sesja domyślnie pyta o zgodę na polecenia i zmiany plików, a Ty zatwierdzasz je w telefonie (chyba że ustawienia Claude Code na serwerze mówią inaczej).
+
+Tryb bez pytań włącza `new <nazwa> --bez-zgod` albo `VPS_BEZ_ZGOD=1` w `.env`. ⚠️ Sesja wykona wtedy na serwerze każde polecenie, także takie, które podsunie jej treść z maila, strony albo cudzego pliku. Asystent używa tego trybu tylko na wyraźną prośbę usera i mówi o ryzyku jednym zdaniem.
 
 ## Komendy
 
@@ -48,6 +55,7 @@ Wszystko przez skrypt `scripts/vps-session.js` (Node, zero zależności):
 | Cel | Komenda |
 |-----|---------|
 | Nowa nazwana sesja | `node scripts/vps-session.js new <nazwa>` |
+| Sesja bez pytań o zgodę (ryzyko, patrz „Zgody”) | `node scripts/vps-session.js new <nazwa> --bez-zgod` |
 | Żywe sesje na VPS | `node scripts/vps-session.js list` |
 | Ubij sesję | `node scripts/vps-session.js kill <nazwa>` |
 | Podgląd w terminalu | `node scripts/vps-session.js attach <nazwa>` |
@@ -87,6 +95,7 @@ Połączenie czyta z `bridgeSessionId` w `~/.claude/sessions/<pid>.json`. To pol
 
 1. Skopiuj cały folder `scripts/` tego skilla do stałego miejsca w vaultcie na VPS, np. `<vault>/.claude/scripts/zdalna-sesja/`. Folder pluginu zmienia ścieżkę przy każdej aktualizacji, a job potrzebuje stałej. Po aktualizacji pluginu skopiuj folder ponownie.
 2. W Pulsie na VPS dodaj job typu skrypt: `job_type: "script"`, `command` = pełna ścieżka do skopiowanego `straznik.js`, `cron_expr: "*/5 * * * *"`, `timeout_ms: 120000`. Włącz w nim powiadomienia, żeby alarm do Ciebie dotarł.
+   Strażnik też stawia sesję, która pyta o zgodę. Tryb bez pytań: `VPS_BEZ_ZGOD=1` w środowisku Pulsa na VPS (ryzyko opisane w „Zgody”).
 3. Sprawdź na VPS: `node straznik.js --dry-run` wypisuje stan sesji i planowaną akcję, niczego nie zmienia.
 
 ### Ponowne logowanie na VPS (ok. raz w miesiącu)

@@ -22,6 +22,7 @@ for cand in python3 python; do
   PYTHON="$p"; break
 done
 mkdir -p .claude/tmp
+rm -f .claude/tmp/scout-intents.json   # resztka po przerwanym przebiegu
 "$PYTHON" {baseDir}/scripts/parse_intents.py --days "${DAYS:-7}" --out .claude/tmp/scout-intents.json
 ```
 
@@ -62,7 +63,7 @@ Nowych kandydatów zostaw najwyżej 7, najmocniejszych pod względem częstotliw
 - `type`: `new` albo `update` (wtedy `update_target` = nazwa rozbudowywanego skilla).
 - `freq`: ile razy proces pojawił się w oknie (policzone z dowodów).
 - `minutes_per_run`: szacunek, ile minut zajmuje jeden przebieg ręcznie. To szacunek — raport podaje go jako przybliżenie.
-- `evidence`: 2–4 krótkie cytaty z datą, żeby user zobaczył powtarzalność.
+- `evidence`: 2–4 krótkie cytaty z datą, żeby user zobaczył powtarzalność. Bez haseł, tokenów, kluczy i danych logowania: taki cytat skracasz albo pomijasz.
 
 Oszczędność i priorytet (`freq × minutes_per_run`) liczy generator. Odpal go **przed** krokiem 4, bo czyta historię z `_proposed.json` w stanie sprzed dopisania nowych:
 
@@ -80,7 +81,7 @@ Dopisz nowych kandydatów do `proposed` w `_proposed.json` (te same pola co w da
 
 Gdy pojawił się co najmniej jeden nowy kandydat, dodaj zadanie skillem `utworz-zadanie`, żeby raport nie przepadł w Zasobach: `Przejrzyj N kandydatów na skille | normalne | dzisiaj | Zasoby/raporty/skill-scout/Raporty/raport-aktualny.html`.
 
-W czacie krótko: okno i liczba przejrzanych próśb, ilu nowych kandydatów, najmocniejszy jeden lub dwa, ścieżka do raportu. Na koniec usuń `.claude/tmp/scout-intents.json`.
+W czacie krótko: okno i liczba przejrzanych próśb, ilu nowych kandydatów, najmocniejszy jeden lub dwa, ścieżka do raportu. Na koniec usuń `.claude/tmp/scout-intents.json`, także gdy przebieg się nie udał.
 
 ## Uruchamianie z Pulsa
 

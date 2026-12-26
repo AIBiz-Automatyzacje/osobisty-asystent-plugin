@@ -2,7 +2,7 @@
 name: daily
 description: Codzienna aktualizacja Dashboardu - archiwizacja odhaczonych, zadania cykliczne, przesunięcie zadań między sekcjami wg terminu, krótki raport
 disable-model-invocation: true
-allowed-tools: ["Read", "Write", "Bash", "Edit", "Glob"]
+allowed-tools: ["Read", "Write", "Edit", "Glob", "Bash(date *)", "Bash(mkdir *)"]
 ---
 
 # Daily — Codzienna aktualizacja Dashboardu

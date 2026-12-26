@@ -2,7 +2,7 @@
 name: utworz-zadanie
 description: Dodaje zadanie do Dashboardu w Obsidianie (jedna linia — nazwa, priorytet, termin, opcjonalnie link do materiału). Użyj gdy user prosi o dodanie/utworzenie zadania, zapisanie czegoś do zrobienia, lub wspomina o task/todo.
 argument-hint: "[nazwa] | [priorytet] | [termin] | [link]"
-allowed-tools: ["Read", "Edit", "Write", "Bash", "Glob"]
+allowed-tools: ["Read", "Edit", "Write", "Glob", "Bash(date *)"]
 ---
 
 # Utwórz Zadanie

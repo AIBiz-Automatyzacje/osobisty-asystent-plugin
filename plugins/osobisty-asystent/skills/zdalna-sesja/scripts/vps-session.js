@@ -5,7 +5,9 @@
  * zdalna-sesja — zarządzanie zdalnymi sesjami Claude Code (tmux + Remote Control) na VPS.
  *
  * Z lokalnego komputera odpalasz nazwane sesje na serwerze, bez ręcznego wchodzenia na VPS.
- * Sesja żyje w tmux i startuje z `claude --remote-control <nazwa> --dangerously-skip-permissions`.
+ * Sesja żyje w tmux i startuje z `claude --remote-control <nazwa>`: o zgodę pyta w telefonie.
+ * Tryb bez pytań (`--dangerously-skip-permissions`) tylko świadomie: `new <nazwa> --bez-zgod`
+ * albo VPS_BEZ_ZGOD=1.
  *
  * Połączenie i przełączanie usera są DEKLARATYWNE (żadnego zgadywania kluczy/userów):
  *   VPS_SSH      — cel dla `ssh` (alias z ~/.ssh/config, np. `vps`, ALBO user@host)
@@ -21,6 +23,7 @@
  *   node vps-session.js list            # żywe sesje na VPS
  *   node vps-session.js kill <nazwa>    # ubij sesję
  *   node vps-session.js attach <nazwa>  # wypisz komendę do podglądu w terminalu
+ *   node vps-session.js new <nazwa> --bez-zgod   # sesja, która nie pyta o zgodę (ryzyko!)
  *   (dowolna akcja + --dry-run pokazuje budowaną komendę, bez łączenia z serwerem)
  */
 
@@ -46,7 +49,7 @@ function buildInner(action, name, cfg) {
     case 'new':
       // PATH-prefix ~/.local/bin: preferuj natywną instalację Claude (nowszą) nad ewentualnym
       // starym npm-globalem w /usr/bin. Ustawiane w pane, tuż przed exec — niezależne od env tmux servera.
-      return `tmux new -d -s ${name} 'export PATH="$HOME/.local/bin:$PATH"; cd ${cfg.vaultPath} && exec claude --remote-control ${name} --dangerously-skip-permissions'`;
+      return `tmux new -d -s ${name} 'export PATH="$HOME/.local/bin:$PATH"; cd ${cfg.vaultPath} && exec claude --remote-control ${name}${cfg.skipPermissions ? ' --dangerously-skip-permissions' : ''}'`;
     case 'list':
       return 'tmux list-sessions 2>/dev/null || echo "(brak aktywnych sesji)"';
     case 'kill':
@@ -75,6 +78,8 @@ function buildAttachCommand(name, cfg) {
 
 // Root ma zablokowane --dangerously-skip-permissions, więc przy logowaniu jako root
 // bez jawnego VPS_RUN_AS przełączamy się na claude. VPS_REMOTE_USER = stara nazwa z dokumentacji.
+const isSkipPermissions = (env) => env.VPS_BEZ_ZGOD === '1';
+
 function resolveConfig(env) {
   const sshExplicit = env.VPS_SSH;
   const host = env.VPS_HOST;
@@ -87,6 +92,7 @@ function resolveConfig(env) {
     runAs: explicitRunAs || (loginAsRoot ? 'claude' : ''),
     vaultPath: env.VPS_VAULT_PATH || '/home/claude/vault',
     hasConnection: Boolean(sshExplicit || host),
+    skipPermissions: isSkipPermissions(env),
   };
 }
 
@@ -121,6 +127,8 @@ const USAGE = `zdalna-sesja — zdalne sesje Claude Code na VPS
   kill <nazwa>    ubij sesję
   attach <nazwa>  komenda do podglądu sesji w terminalu
 
+  new <nazwa> --bez-zgod   sesja nie pyta o zgodę na polecenia i zmiany plików (ryzyko!)
+
   dodaj --dry-run do dowolnej akcji, żeby zobaczyć komendę bez łączenia z serwerem`;
 
 function main(argv) {
@@ -136,6 +144,7 @@ function main(argv) {
   }
 
   const cfg = loadConfig();
+  if (args.includes('--bez-zgod')) cfg.skipPermissions = true;
 
   switch (action) {
     case 'new':
@@ -145,6 +154,7 @@ function main(argv) {
       runRemote(action, name, cfg, dryRun);
       if (action === 'new' && !dryRun) {
         console.log(`✅ Sesja "${name}" wystartowała na VPS. Podłącz się z telefonu/weba przez Remote Control (nazwa: ${name}).`);
+        if (cfg.skipPermissions) console.log('⚠️ Tryb bez zgód: sesja wykona każde polecenie na serwerze bez pytania.');
       }
       break;
     }
@@ -177,4 +187,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { validateName, resolveConfig, buildInner, buildRemoteCommand, buildAttachCommand, wrapRunAs, main };
+module.exports = { validateName, isSkipPermissions, resolveConfig, buildInner, buildRemoteCommand, buildAttachCommand, wrapRunAs, main };

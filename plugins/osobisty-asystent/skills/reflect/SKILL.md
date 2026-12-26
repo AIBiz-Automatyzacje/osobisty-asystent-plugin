@@ -116,6 +116,7 @@ Weekly NIE edytuje plików docelowych — tylko zapisuje propozycje do przegląd
 > # Przypnij vault (odporne na cd) + katalog tmp widoczny dla Read (nie /tmp — niewidoczne na Win)
 > export MEMORY_UPDATE_WORKSPACE="${CLAUDE_PROJECT_DIR:-$PWD}"
 > mkdir -p .claude/tmp
+> rm -f .claude/tmp/reflect-*.txt   # resztki po przerwanym przebiegu
 > ```
 
 ### 3w. Parsuj 7-dniowe logi
@@ -344,5 +345,6 @@ zadania. Bez diffów w czacie — pliki są w gicie.
 - **NIE duplikuj** informacji już obecnych w plikach.
 - interactive: pokaż propozycję PRZED edycją; apply: zgodą jest wybór w raporcie.
 - **Skille i joby:** poprawka narzędzia idzie do jego skilla, nie do reguł czytanych w każdej sesji; zmieniasz tekst instrukcji, nie kod. W Pulsie zmieniasz tylko ustawienia istniejącego joba, nigdy go nie włączasz, nie wyłączasz i nie kasujesz.
-- Cleanup: po weekly usuń pliki tymczasowe (`rm -f .claude/tmp/reflect-*.txt`).
+- **Bez sekretów:** haseł, tokenów, kluczy i danych logowania nie cytujesz ani w propozycji, ani w `cytaty`, ani w raporcie. Cytat z sekretem skracasz albo pomijasz, najwyżej nazwa („token bota Discord”).
+- Cleanup: po weekly usuń pliki tymczasowe (`rm -f .claude/tmp/reflect-*.txt`), także gdy przebieg się nie udał.
 - Testy: `cd {baseDir}/scripts && python3 test_audit_claude_md.py && python3 test_render_report.py && python3 test_puls_awarie.py`.

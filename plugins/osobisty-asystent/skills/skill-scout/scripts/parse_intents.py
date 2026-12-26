@@ -28,6 +28,7 @@ import sys
 import json
 import datetime
 import argparse
+import re
 
 # Cross-platform: wymuś UTF-8 stdout (Windows cp1250 → UnicodeEncodeError przy PL/emoji)
 if sys.stdout.encoding != "utf-8":
@@ -52,10 +53,14 @@ SYSTEM_COMMANDS = {
 
 # ── Functions ───────────────────────────────────────────────
 
+def get_workspace():
+    return os.environ.get('SKILL_SCOUT_WORKSPACE',
+                          os.environ.get('CLAUDE_CRON_WORKSPACE', os.getcwd()))
+
+
 def get_sessions_dirs():
     """Wszystkie katalogi sesji dla tego workspace (łącznie z podkatalogami CWD)."""
-    cwd = os.environ.get('SKILL_SCOUT_WORKSPACE',
-                         os.environ.get('CLAUDE_CRON_WORKSPACE', os.getcwd()))
+    cwd = get_workspace()
     workspace_id = (cwd.replace('/', '-')
                        .replace('\\', '-')
                        .replace(':', '-')
@@ -81,6 +86,68 @@ def get_sessions_dirs():
     return dirs
 
 
+def session_cwd(path):
+    """Folder, w którym ruszyła sesja (pierwsze pole `cwd` w logu); None, gdy go nie ma."""
+    with open(path, 'r', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict) and entry.get('cwd'):
+                return entry['cwd']
+    return None
+
+
+def belongs_to_workspace(session_path, workspace):
+    """Czy sesja ruszyła w workspace albo jego podfolderze.
+
+    Nazwa katalogu z logami nie wystarcza: `vault` i `vault-klient` mają ten sam początek,
+    a `vault/klient` i `vault-klient` dają tę samą nazwę. Bez pola `cwd` sesja odpada.
+    """
+    cwd = session_cwd(session_path)
+    if not cwd:
+        return False
+    def norm(p):
+        return os.path.normcase(os.path.realpath(p))
+    root, start = norm(workspace), norm(cwd)
+    return start == root or start.startswith(root.rstrip(os.sep) + os.sep)
+
+
+# Znane formaty kluczy oraz wartości podpisane jako hasło/token. To siatka bezpieczeństwa,
+# nie gwarancja: hasła wklejonego bez podpisu nie da się odróżnić od zwykłego słowa.
+SECRET_MASK = '[UKRYTY SEKRET]'
+SECRET_PATTERNS = [
+    re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S),
+    re.compile(r'\b(?:sk|rk|pk|whsec)[-_][A-Za-z0-9_-]{16,}'),
+    re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,})'),
+    re.compile(r'\bxox[a-z]-[A-Za-z0-9-]{10,}'),
+    re.compile(r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'),
+    re.compile(r'\bAIza[A-Za-z0-9_-]{30,}'),
+    re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?'),
+    re.compile(r'\b\d{8,10}:[A-Za-z0-9_-]{35}\b'),
+    re.compile(r'(?<=/api/webhooks/)\d+/[A-Za-z0-9_-]{20,}'),
+    re.compile(r'(?<=hooks\.slack\.com/services/)[A-Za-z0-9/]{20,}'),
+    re.compile(r'(?<=://)[^\s:/@]+:[^\s/@]+(?=@)'),
+    re.compile(r'(?<=Bearer )[A-Za-z0-9._~+/=-]{16,}'),
+]
+# NAZWA_KLUCZA=wartość (jak w .env)
+SECRET_ENV = re.compile(
+    r'\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|HASLO)[A-Z0-9_]*\s*[=:]\s*)("[^"\n]+"|\'[^\'\n]+\'|[^\s"\'`]{6,})')
+# „hasło: wartość” w zwykłym zdaniu; wartość musi mieć cyfrę, inaczej znikałyby zwykłe słowa
+SECRET_PROSE = re.compile(
+    r'\b((?:has[łl]o|password|passwd|token|api[ _-]?key|klucz(?: api)?|secret|sekret)\s*(?::|=|\bto\b)\s*["\'`„]?)'
+    r'(?=[^\s"\'`”]*\d)([^\s"\'`”]{6,})', re.I)
+
+
+def mask_secrets(text):
+    """Zamienia klucze, tokeny i hasła na znacznik, zanim tekst trafi do pliku."""
+    for pattern in SECRET_PATTERNS:
+        text = pattern.sub(SECRET_MASK, text)
+    text = SECRET_ENV.sub(lambda m: m.group(1) + SECRET_MASK, text)
+    return SECRET_PROSE.sub(lambda m: m.group(1) + SECRET_MASK, text)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description='Ekstrakcja próśb usera z logów sesji')
     parser.add_argument('--days', type=int, default=7, help='Okno w dniach (domyślnie 7)')
@@ -88,7 +155,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def get_session_files(sessions_dirs, cutoff):
+def get_session_files(sessions_dirs, cutoff, workspace):
     sessions = []
     seen_ids = set()
     for sessions_dir in sessions_dirs:
@@ -98,7 +165,7 @@ def get_session_files(sessions_dirs, cutoff):
             seen_ids.add(f)
             path = os.path.join(sessions_dir, f)
             mtime = datetime.datetime.fromtimestamp(os.path.getmtime(path))
-            if mtime >= cutoff:
+            if mtime >= cutoff and belongs_to_workspace(path, workspace):
                 sessions.append((mtime, path))
     sessions.sort()
     return sessions
@@ -147,7 +214,7 @@ def parse_user_intents(path, ts):
                 continue
             msg = entry.get('message', {})
             content = msg.get('content', '') if isinstance(msg, dict) else (msg if isinstance(msg, str) else '')
-            text = extract_text_from_content(content).strip()
+            text = mask_secrets(extract_text_from_content(content)).strip()
             if (not text or len(text) < MIN_MSG_LENGTH
                     or is_system_command(text) or is_noise(text)):
                 continue
@@ -167,7 +234,7 @@ def main():
         print(str(e), file=sys.stderr)
         sys.exit(1)
 
-    sessions = get_session_files(sessions_dirs, cutoff)
+    sessions = get_session_files(sessions_dirs, cutoff, get_workspace())
     if not sessions:
         print(f"Brak sesji od {cutoff.strftime('%Y-%m-%d %H:%M')}", file=sys.stderr)
         result = {"window_days": args.days, "cutoff": cutoff.strftime('%Y-%m-%d %H:%M'),

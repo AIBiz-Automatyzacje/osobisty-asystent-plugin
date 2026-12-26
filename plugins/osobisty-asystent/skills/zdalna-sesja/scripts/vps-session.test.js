@@ -31,12 +31,24 @@ test('validateName — odrzuca puste i niebezpieczne nazwy', () => {
   assert.throws(() => validateName('a'.repeat(41)), /Niedozwolona/);
 });
 
-test('buildInner new — zawiera obie flagi, nazwę sesji i PATH-prefix', () => {
+test('buildInner new — zawiera Remote Control, nazwę sesji i PATH-prefix', () => {
   const inner = buildInner('new', 'research', CFG_SU);
   assert.match(inner, /tmux new -d -s research/);
   assert.match(inner, /export PATH="\$HOME\/\.local\/bin:\$PATH"/);
   assert.match(inner, /cd \/home\/claude\/vault/);
-  assert.match(inner, /claude --remote-control research --dangerously-skip-permissions/);
+  assert.match(inner, /claude --remote-control research'/);
+});
+
+test('buildInner new — bez zgód tylko na jawne życzenie', () => {
+  assert.doesNotMatch(buildInner('new', 'research', CFG_SU), /dangerously/);
+  const inner = buildInner('new', 'research', { ...CFG_SU, skipPermissions: true });
+  assert.match(inner, /claude --remote-control research --dangerously-skip-permissions'/);
+});
+
+test('resolveConfig — VPS_BEZ_ZGOD włącza tryb bez zgód tylko wartością 1', () => {
+  assert.equal(resolveConfig({ VPS_SSH: 'vps' }).skipPermissions, false);
+  assert.equal(resolveConfig({ VPS_SSH: 'vps', VPS_BEZ_ZGOD: '0' }).skipPermissions, false);
+  assert.equal(resolveConfig({ VPS_SSH: 'vps', VPS_BEZ_ZGOD: '1' }).skipPermissions, true);
 });
 
 test('buildInner list — nie wywala się przy braku sesji', () => {

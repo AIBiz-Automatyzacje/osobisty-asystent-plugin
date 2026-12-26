@@ -385,6 +385,21 @@ Zasoby/
 └── skrzynka.css          ← skopiuj z templates/skrzynka.css
 ```
 
+**`.gitignore` w głównym folderze (zawsze, bez pytania):** chroni klucze API i zapisy rozmów,
+gdy user zrobi kopię vaulta na GitHubie. Nie ma pliku → utwórz go z tymi liniami. Jest → dopisz
+tylko brakujące, reszty nie ruszaj:
+
+```
+.env*
+!.env.example
+.claude/tmp/
+```
+
+Jeśli vault jest już repozytorium git, sprawdź `git ls-files -- '.env*' .claude/tmp`. Coś wypisało →
+`.gitignore` tych plików już nie cofnie: powiedz userowi, które to pliki, i zaproponuj
+`git rm -r --cached <plik>` (na dysku zostają). Gdy wśród nich jest `.env`, a kopia była już wysłana
+na GitHuba, klucze trzeba wymienić na nowe.
+
 Pliki template'ów: przeczytaj z folderu `templates/` w tym skillu i skopiuj do docelowych lokalizacji.
 
 **Snippety CSS (wygląd systemu zadań):** po skopiowaniu obu plików do `.obsidian/snippets/`

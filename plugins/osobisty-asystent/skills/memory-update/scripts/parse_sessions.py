@@ -44,6 +44,10 @@ SYSTEM_COMMANDS = {
 
 # ── Functions ───────────────────────────────────────────────
 
+def get_workspace():
+    return os.environ.get('MEMORY_UPDATE_WORKSPACE', os.getcwd())
+
+
 def get_sessions_dirs():
     """Detect all sessions directories for the workspace (including subdirs).
 
@@ -51,7 +55,7 @@ def get_sessions_dirs():
     /workspace vs /workspace/Zadania creates separate session dirs.
     This function finds ALL matching dirs to avoid missing sessions.
     """
-    cwd = os.environ.get('MEMORY_UPDATE_WORKSPACE', os.getcwd())
+    cwd = get_workspace()
     # Claude Code converts path to ID — KAŻDY znak niealfanumeryczny → '-'
     # (nie tylko /, \, :, spacja, _ — także !, ., #, ~ itd.)
     # Leading '-' powstaje sam: '/Users/...' → '-Users-...', 'C:\...' → 'C--...'
@@ -78,6 +82,68 @@ def get_sessions_dirs():
     return dirs
 
 
+def session_cwd(path):
+    """Folder, w którym ruszyła sesja (pierwsze pole `cwd` w logu); None, gdy go nie ma."""
+    with open(path, 'r', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict) and entry.get('cwd'):
+                return entry['cwd']
+    return None
+
+
+def belongs_to_workspace(session_path, workspace):
+    """Czy sesja ruszyła w workspace albo jego podfolderze.
+
+    Nazwa katalogu z logami nie wystarcza: `vault` i `vault-klient` mają ten sam początek,
+    a `vault/klient` i `vault-klient` dają tę samą nazwę. Bez pola `cwd` sesja odpada.
+    """
+    cwd = session_cwd(session_path)
+    if not cwd:
+        return False
+    def norm(p):
+        return os.path.normcase(os.path.realpath(p))
+    root, start = norm(workspace), norm(cwd)
+    return start == root or start.startswith(root.rstrip(os.sep) + os.sep)
+
+
+# Znane formaty kluczy oraz wartości podpisane jako hasło/token. To siatka bezpieczeństwa,
+# nie gwarancja: hasła wklejonego bez podpisu nie da się odróżnić od zwykłego słowa.
+SECRET_MASK = '[UKRYTY SEKRET]'
+SECRET_PATTERNS = [
+    re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S),
+    re.compile(r'\b(?:sk|rk|pk|whsec)[-_][A-Za-z0-9_-]{16,}'),
+    re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,})'),
+    re.compile(r'\bxox[a-z]-[A-Za-z0-9-]{10,}'),
+    re.compile(r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'),
+    re.compile(r'\bAIza[A-Za-z0-9_-]{30,}'),
+    re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?'),
+    re.compile(r'\b\d{8,10}:[A-Za-z0-9_-]{35}\b'),
+    re.compile(r'(?<=/api/webhooks/)\d+/[A-Za-z0-9_-]{20,}'),
+    re.compile(r'(?<=hooks\.slack\.com/services/)[A-Za-z0-9/]{20,}'),
+    re.compile(r'(?<=://)[^\s:/@]+:[^\s/@]+(?=@)'),
+    re.compile(r'(?<=Bearer )[A-Za-z0-9._~+/=-]{16,}'),
+]
+# NAZWA_KLUCZA=wartość (jak w .env)
+SECRET_ENV = re.compile(
+    r'\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|HASLO)[A-Z0-9_]*\s*[=:]\s*)("[^"\n]+"|\'[^\'\n]+\'|[^\s"\'`]{6,})')
+# „hasło: wartość” w zwykłym zdaniu; wartość musi mieć cyfrę, inaczej znikałyby zwykłe słowa
+SECRET_PROSE = re.compile(
+    r'\b((?:has[łl]o|password|passwd|token|api[ _-]?key|klucz(?: api)?|secret|sekret)\s*(?::|=|\bto\b)\s*["\'`„]?)'
+    r'(?=[^\s"\'`”]*\d)([^\s"\'`”]{6,})', re.I)
+
+
+def mask_secrets(text):
+    """Zamienia klucze, tokeny i hasła na znacznik, zanim tekst trafi do pliku."""
+    for pattern in SECRET_PATTERNS:
+        text = pattern.sub(SECRET_MASK, text)
+    text = SECRET_ENV.sub(lambda m: m.group(1) + SECRET_MASK, text)
+    return SECRET_PROSE.sub(lambda m: m.group(1) + SECRET_MASK, text)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description='Parse Claude Code session logs')
     parser.add_argument('--since', type=str,
@@ -102,7 +168,7 @@ def get_cutoff_time(args):
     return datetime.datetime.now() - datetime.timedelta(days=args.days)
 
 
-def get_session_files(sessions_dirs, cutoff):
+def get_session_files(sessions_dirs, cutoff, workspace):
     """Get .jsonl files modified after cutoff from all session dirs, sorted by mtime."""
     sessions = []
     seen_ids = set()
@@ -116,7 +182,7 @@ def get_session_files(sessions_dirs, cutoff):
             seen_ids.add(f)
             path = os.path.join(sessions_dir, f)
             mtime = datetime.datetime.fromtimestamp(os.path.getmtime(path))
-            if mtime >= cutoff:
+            if mtime >= cutoff and belongs_to_workspace(path, workspace):
                 sessions.append((mtime, path))
     sessions.sort()
     return sessions
@@ -177,7 +243,7 @@ def parse_session(path):
                 else:
                     continue
 
-                text = extract_text_from_content(content)
+                text = mask_secrets(extract_text_from_content(content))
                 if not text or len(text.strip()) < MIN_MSG_LENGTH:
                     continue
                 if is_system_command(text):
@@ -192,7 +258,7 @@ def parse_session(path):
                 if not isinstance(msg, dict):
                     continue
                 content = msg.get('content', '')
-                text = extract_text_from_content(content)
+                text = mask_secrets(extract_text_from_content(content))
                 if not text or len(text.strip()) < 20:
                     continue
                 if len(text) > MAX_ASSISTANT_LENGTH:
@@ -213,7 +279,7 @@ def main():
         sys.exit(1)
 
     print(f"Scanning {len(sessions_dirs)} session dir(s): {[os.path.basename(d) for d in sessions_dirs]}", file=sys.stderr)
-    sessions = get_session_files(sessions_dirs, cutoff)
+    sessions = get_session_files(sessions_dirs, cutoff, get_workspace())
 
     if not sessions:
         print(f"Brak sesji od {cutoff.strftime('%Y-%m-%d %H:%M')}", file=sys.stderr)

@@ -77,11 +77,14 @@ Dalej `CTX` = `$REPO/plugins/{{PLUGIN}}/context/company-context.md`.
    [ -z "$PYTHON" ] && PYTHON=python
    export MEMORY_UPDATE_WORKSPACE="${CLAUDE_PROJECT_DIR:-$PWD}"
    mkdir -p .claude/tmp
+   rm -f .claude/tmp/ctx-*.txt   # resztki po przerwanym przebiegu
    $PYTHON {baseDir}/scripts/parse_sessions.py --days 7 2>.claude/tmp/ctx-stats.txt > .claude/tmp/ctx-dialog.txt
    ```
    Filtr jak w kontekst-sygnaly: kategorie (cele/wyniki · projekty/produkty · nazewnictwo ·
    zespół/odpowiedzialności · powtarzające się blokery · decyzje unieważniające) + test
    „prawda o firmie, nie o projekcie".
+   Bez haseł, tokenów i kluczy. Po zebraniu sygnałów usuń zapis rozmów: `rm -f .claude/tmp/ctx-*.txt`,
+   także gdy przebieg się nie udał.
 
 ### 3r. Dedupe i ranking
 

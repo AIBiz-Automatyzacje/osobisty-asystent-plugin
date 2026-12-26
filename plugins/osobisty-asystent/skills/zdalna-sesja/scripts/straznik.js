@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { validateName, buildInner } = require('./vps-session');
+const { validateName, isSkipPermissions, buildInner } = require('./vps-session');
 
 const MISSES_TO_RESTART = 2;
 const MAX_FAST_RESTARTS = 3;
@@ -141,7 +141,7 @@ function main(argv) {
 
   if (result.action === 'restart') run('tmux', ['kill-session', '-t', `=${name}`]);
   if (result.action !== 'none') {
-    const inner = buildInner('new', name, { vaultPath });
+    const inner = buildInner('new', name, { vaultPath, skipPermissions: isSkipPermissions(process.env) });
     // Własny scope: serwer tmux odpalony wprost z Pulsa ginąłby przy każdym jego restarcie.
     if (!ok('systemd-run', ['--user', '--scope', '--quiet', 'bash', '-c', inner])
       && !ok('tmux', ['has-session', '-t', `=${name}`])) run('bash', ['-c', inner]);
