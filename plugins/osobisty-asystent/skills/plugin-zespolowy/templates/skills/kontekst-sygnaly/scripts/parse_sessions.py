@@ -129,20 +129,31 @@ SECRET_PATTERNS = [
     re.compile(r'(?<=hooks\.slack\.com/services/)[A-Za-z0-9/]{20,}'),
     re.compile(r'(?<=://)[^\s:/@]+:[^\s/@]+(?=@)'),
     re.compile(r'(?<=Bearer )[A-Za-z0-9._~+/=-]{16,}'),
+    re.compile(r'\bpat[A-Za-z0-9]{14}\.[A-Za-z0-9]{32,}'),  # Airtable
+    re.compile(r'\b(?:ntn|secret)_[A-Za-z0-9]{30,}'),  # Notion
+    re.compile(r'(?<=/webhook/)[A-Za-z0-9_-]{16,}'),  # Puls, n8n
+    re.compile(r'(?<=/inbox/v1/)[A-Za-z0-9_-]{16,}'),  # skrzynka Pulsa
+    re.compile(r'(?<=puls-inbox:)\S+'),  # kod zaproszenia do skrzynki
+    re.compile(r'(?<=\.make\.com/)[a-z0-9]{24,}'),  # webhook Make
 ]
 # NAZWA_KLUCZA=wartość (jak w .env)
 SECRET_ENV = re.compile(
     r'\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|HASLO)[A-Z0-9_]*\s*[=:]\s*)("[^"\n]+"|\'[^\'\n]+\'|[^\s"\'`]{6,})')
-# „hasło: wartość” w zwykłym zdaniu; wartość musi mieć cyfrę, inaczej znikałyby zwykłe słowa
+# "password": "wartość" (JSON)
+SECRET_JSON = re.compile(
+    r'''(["'][\w-]*(?:password|passwd|has[łl]o|token|secret|sekret|api[_-]?key|klucz)[\w-]*["']\s*:\s*)("[^"\n]{4,}"|'[^'\n]{4,}')''', re.I)
+# „hasło: wartość” i „hasło do poczty to wartość” w zwykłym zdaniu; wartość musi mieć cyfrę
+# albo znak specjalny w środku lub na końcu, inaczej znikałyby zwykłe słowa
 SECRET_PROSE = re.compile(
-    r'\b((?:has[łl]o|password|passwd|token|api[ _-]?key|klucz(?: api)?|secret|sekret)\s*(?::|=|\bto\b)\s*["\'`„]?)'
-    r'(?=[^\s"\'`”]*\d)([^\s"\'`”]{6,})', re.I)
+    r'\b((?:has[łl]o|password|passwd|token|api[ _-]?key|klucz(?: api)?|secret|sekret)\s*(?::|=|(?:do\s+(?:[^\s:=]+\s+){1,3})?to\b|do\s+(?:[^\s:=]+\s*){1,3}:)\s*["\'`„]?)'
+    r'(?=[^\s"\'`”]*(?:\d|[!@#$%^&*]))([^\s"\'`”]{6,})', re.I)
 
 
 def mask_secrets(text):
     """Zamienia klucze, tokeny i hasła na znacznik, zanim tekst trafi do pliku."""
     for pattern in SECRET_PATTERNS:
         text = pattern.sub(SECRET_MASK, text)
+    text = SECRET_JSON.sub(lambda m: m.group(1) + '"' + SECRET_MASK + '"', text)
     text = SECRET_ENV.sub(lambda m: m.group(1) + SECRET_MASK, text)
     return SECRET_PROSE.sub(lambda m: m.group(1) + SECRET_MASK, text)
 

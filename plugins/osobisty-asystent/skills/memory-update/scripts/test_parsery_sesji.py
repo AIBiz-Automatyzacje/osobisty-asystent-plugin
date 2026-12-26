@@ -101,6 +101,8 @@ SEKRETY = {
     'aws': 'AK' + 'IA' + 'ABCD1234' * 2,
     'jwt': 'ey' + 'JhbGciOiJI' + '.' + 'eyJzdWIiOiIx' + '.' + 'c2lnbmF0dXJl',
     'telegram': '123456789' + ':' + 'AAbbCCddEEff11223344556677889900abc',
+    'airtable': 'pat' + 'a1B2c3D4e5F6g7' + '.' + 'ab12' * 16,
+    'notion': 'ntn' + '_' + 'a1B2' * 11,
 }
 PODPISANE = [
     ('STRIPE_SECRET=qwertyuiop', 'qwertyuiop'),
@@ -109,12 +111,25 @@ PODPISANE = [
     ('hasło to Zima2026!', 'Zima2026!'),
     ('https://jan:tajne@serwer.pl/x', 'tajne'),
     ('Authorization: Bearer abcdefghijklmnop1234', 'abcdefghijklmnop1234'),
+    ('{"password": "tajne haslo"}', 'tajne haslo'),
+    ("{'api_key': 'qwertyuiop'}", 'qwertyuiop'),
+    ('hasło do poczty to Zima2026', 'Zima2026'),
+    ('hasło do panelu klienta: Kotek!', 'Kotek!'),
+    ('https://hook.eu1.make.com/' + 'a1b2c3d4' * 4, 'a1b2c3d4' * 4),
+    ('https://x.ts.net/webhook/123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-12d3-a456-426614174000'),
+    ('https://x.ts.net/inbox/v1/' + 'a1b2' * 8 + '/pull', 'a1b2' * 8),
+    ('kod: puls-inbox:https://x.ts.net#' + 'a1b2' * 8, 'a1b2' * 8),
     ('https://discord.com/api/webhooks/123456/abcdefghijklmnopqrstuvwx', 'abcdefghijklmnopqrstuvwx'),
 ]
 ZWYKLE = [
     'token bota Discord jest w pliku .env',
     'hasło: zmienię jutro, przypomnij mi',
     'klucz to dobra organizacja pracy',
+    'hasło do poczty to temat na jutro',
+    'token do Airtable jest w .env',
+    '{"title": "Zadanie na jutro", "status": "ok"}',
+    'https://www.make.com/en/integrations',
+    'sekret do sukcesu to 3 godziny pracy',
     'spotkanie 26.12.2026 o 10:30, budżet 12 000 zł',
     'https://akademiaautomatyzacji.com/dolacz?utm_source=mail',
     'zadanie-skonfigurowanie-panelu-klienta w projekcie',
@@ -154,7 +169,8 @@ class KopieZgodne(unittest.TestCase):
                 self.assertEqual(inspect.getsource(getattr(wzor, funkcja)),
                                  inspect.getsource(getattr(m, funkcja)))
             self.assertEqual(wzor.SECRET_PATTERNS, m.SECRET_PATTERNS)
-            self.assertEqual((wzor.SECRET_ENV, wzor.SECRET_PROSE), (m.SECRET_ENV, m.SECRET_PROSE))
+            self.assertEqual((wzor.SECRET_ENV, wzor.SECRET_JSON, wzor.SECRET_PROSE),
+                             (m.SECRET_ENV, m.SECRET_JSON, m.SECRET_PROSE))
 
 
 if __name__ == '__main__':

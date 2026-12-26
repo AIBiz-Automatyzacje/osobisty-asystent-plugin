@@ -1,7 +1,7 @@
 ---
 name: zdalna-sesja
 description: Zarządzanie zdalnymi sesjami Claude Code (tmux + Remote Control) na VPS z poziomu lokalnego komputera — bez ręcznego wchodzenia na serwer. Odpala nazwane sesje (możesz mieć kilka równolegle), listuje żywe, ubija i pokazuje jak się podłączyć. Używaj gdy user mówi — "odpal zdalną sesję", "nowa sesja na VPS/serwerze", "uruchom claude na serwerze", "postaw sesję marketing/research na VPS", "pokaż/wylistuj sesje na serwerze", "jakie sesje chodzą na VPS", "ubij sesję na VPS", "zamknij zdalną sesję", "sesja remote control", "podłącz się do sesji na serwerze". Sesje działają w tle na VPS i sterujesz nimi z telefonu/weba przez Remote Control.
-allowed-tools: ["Bash(node scripts/vps-session.js *)", "Bash(node */vps-session.js *)", "Read"]
+allowed-tools: ["Bash(node \"${CLAUDE_SKILL_DIR}/scripts/vps-session.js\" list)", "Bash(node \"${CLAUDE_SKILL_DIR}/scripts/vps-session.js\" attach *)", "Read"]
 argument-hint: "[new <nazwa> | list | kill <nazwa> | attach <nazwa>]"
 ---
 
@@ -65,7 +65,7 @@ Nazwa sesji: litery, cyfry, `-` i `_` (max 40 znaków) — walidowane, żeby nie
 
 ## Jak działać (dla asystenta)
 
-1. Odpalaj komendy przez **Bash**, z katalogu skilla albo pełną ścieżką do `scripts/vps-session.js`.
+1. Odpalaj komendy przez **Bash** dokładnie w tej postaci: `node "${CLAUDE_SKILL_DIR}/scripts/vps-session.js" <akcja>`. Tylko `list` i `attach` idą bez pytania; `new` i `kill` user zatwierdza sam, bo zmieniają coś na serwerze.
 2. **`new`** — po sukcesie powiedz userowi, że sesja o danej nazwie działa i można się podłączyć z telefonu/weba przez Remote Control (ta sama nazwa).
 3. **`list`** — pokaż surowy output tmux (nazwy + czy przypięte).
 4. **`kill`** — potwierdź którą sesję ubijasz zanim odpalisz, jeśli nazwa niejednoznaczna.
